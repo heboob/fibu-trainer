@@ -1,11 +1,57 @@
 # FiBu-Trainer
 
-Interaktiver Trainer für Finanzbuchhaltung: Buchungssätze mit Soll und Haben, die vier Grundfälle, T-Konten und Abschluss – in Levels mit Punkten und Hinweisen.
+Finanzbuchhaltung lernen wie mit einer Sprach-App: kurze Lektionen auf einem Lernpfad, sofortige Rückmeldung, Serie, XP und eine Wiederholung, die Aufgaben kurz vor dem Vergessen zurückholt.
 
-**Live:** https://heboob.github.io/fibu-trainer/
+Läuft auf Handy, Tablet und PC und lässt sich als App installieren (PWA, auch offline). Der Fortschritt bleibt **nur auf dem Gerät** – kein Konto, keine Cloud. Zum Gerätewechsel gibt es QR-Codes oder eine Datei.
 
-## Nutzung
+## Inhalt
 
-Einfach im Browser öffnen – entweder über den Link oben oder lokal die `index.html`.
-Alles steckt in dieser einen Datei, es gibt keinen Build-Schritt und keine Abhängigkeiten (nur die Schrift Inter von Google Fonts).
-Der Fortschritt wird im Browser gespeichert (`localStorage`).
+14 Einheiten mit Inhalten aus Skript, Übungsblättern und Altklausuren (WWI2026H):
+
+| Einheit | Was geübt wird |
+|---|---|
+| Rechnungswesen & Inventur | Buchführungspflicht, Inventur, Inventar, Eigenkapitalvergleich |
+| Kontoarten | Aktiv, Passiv, Aufwand, Ertrag |
+| Soll und Haben | Auf welche Seite gehört die Buchung? |
+| Die vier Grundfälle | Aktivtausch, Passivtausch, Mehrung, Minderung |
+| Buchungssätze Level 1–10 | Bestandskonten bis Jahresabschluss: Umsatzsteuer, Beschaffung, Absatz, Privat, Personal, Abschreibung, Abschluss, Abgrenzung, Rückstellungen |
+
+Übungsarten: Auswahlfragen, Rechenaufgaben, offene Klausurfragen mit Musterlösung und Selbsteinschätzung, Buchungssätze mit Kontenauswahl. Bei Buchungssätzen gibt es nach dem ersten Fehlversuch Tipps Zeile für Zeile (z. B. „Vorsteuer und Umsatzsteuer verwechselt“, „Das ist der Bruttobetrag“), danach die Musterlösung.
+
+T-Konten, Rechnen, Abgrenzungs-Generator und Probeklausuren gibt es vorerst im klassischen Trainer (`klassisch.html`).
+
+## Lernsystem
+
+- **Lernpfad**: Lektionen werden nacheinander freigeschaltet, jede Einheit hat Tipps.
+- **Keine Herzen**: Fehler kosten nichts. Falsche Aufgaben kommen am Ende der Lektion nochmal und landen in der Wiederholung.
+- **Wiederholung** nach dem Karteikasten-Prinzip: richtig → Fach weiter (1, 3, 7, 16, 35, 90 Tage), falsch → sofort wieder dran.
+- **XP und Serie**: 10 XP pro Lektion, 15 fehlerfrei. Tagesziel 10–50 XP.
+
+## Entwicklung
+
+```bash
+npm install
+npm run dev        # Entwicklungsserver
+npm test           # Tests (Daten, Prüflogik, Wiederholung, QR-Übertragung)
+npm run build      # fertige Seite in dist/
+```
+
+Handy-Vorschau im Entwicklungsserver: `/tools/phone.html`.
+
+### Aufbau
+
+```
+src/
+  data/trainer.json   Lerninhalte (aus dem klassischen Trainer extrahiert)
+  domain/             Fachlogik: Konten, Buchungssatz-Prüfung, Grundfälle, Zufallsaufgaben
+  engine/             Kursaufbau (Einheiten/Lektionen), Übungstypen
+  store/              Fortschritt, Karteikasten, Zusammenführen, QR-Übertragung
+  ui/                 Oberfläche (React)
+tools/
+  extract-trainer.mjs Inhalte aus public/klassisch.html neu extrahieren (npm run extract)
+  make-icons.ps1      App-Icons erzeugen
+```
+
+Technik: React 19, TypeScript, Vite, vite-plugin-pwa. Schriften: Nohemi (Rajesh Rajput, Freeware, Lizenz in `public/fonts/nohemi`) und Inter (SIL OFL).
+
+Bei jedem Push auf `main` baut GitHub Actions die Seite und veröffentlicht sie auf GitHub Pages.
