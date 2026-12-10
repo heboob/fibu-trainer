@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { eur, near, parseNum } from '../../domain/format';
 import type { Exercise } from '../../engine/exercise';
 import { Footer, Note, ResultBox, Reveal, TaskText } from '../common';
+import { formatAmount } from './BookingEditor';
 import type { ExProps } from './types';
 
 type Final = { ok: boolean; firstOk: boolean; skip?: boolean };
@@ -63,7 +64,7 @@ export function NumberExercise({ ex, onFirst, onFinal, onNext }: ExProps<Extract
             placeholder="0"
             value={val}
             disabled={!!final}
-            onChange={(e) => setVal(e.target.value)}
+            onChange={(e) => setVal(formatAmount(e.target.value))}
             onBlur={() => {
               if (!Number.isNaN(v) && val.trim()) setVal(eur(v));
             }}

@@ -18,6 +18,28 @@ interface TrainerData {
   conf: Record<string, [string, string]>;
   pair: Record<string, string>;
   a4t: A4Task[];
+  pkd: Record<string, PkdSet>;
+}
+
+/** Aufgabe aus den Probeklausuren (Grundfall, offene Frage, Rechnung oder Buchungssatz). */
+export interface PkdItem {
+  kind: 'gfc' | 'open' | 'num' | 'bs';
+  q: string;
+  p: number;
+  gf?: string;
+  sol?: string;
+  a?: number;
+  S?: Row[];
+  H?: Row[];
+  note?: string;
+}
+
+export interface PkdSet {
+  A1: PkdItem[];
+  A2: PkdItem[];
+  A3: PkdItem[];
+  /** Aufgabentext zu A3 */
+  ctx3: string;
 }
 
 const D = raw as unknown as TrainerData;
@@ -45,6 +67,8 @@ export const PAIR = D.pair;
 export const GFEX = D.gfex;
 /** T-Konten-Aufgaben (Klausur A4) */
 export const A4T: A4Task[] = D.a4t;
+/** Inhalte der Probeklausuren 1 und 2 (A1–A3) */
+export const PKD: Record<string, PkdSet> = D.pkd;
 export const CHAPTERS: Record<string, string> = Object.fromEntries(D.chapters);
 
 /** Zusatzaufgaben zu den Grundfaellen gehoeren zu Level 1, Kapitel 4. */

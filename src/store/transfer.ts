@@ -18,6 +18,8 @@ interface Packed {
   e: Record<string, number>;
   s: string[];
   b: number;
+  /** Klausur-Ergebnisse: [Klausur, Zeit, Punkte, max, Note] */
+  k?: [string, number, number, number, string][];
   /** T-Konten: [Aufgabe, pos, ok[], bad[], sb | 0, t, Mischung, Anfangsbestaende 0/1] */
   a?: [string, number, number[], number[], [number, number] | 0, number, number?, number?][];
 }
@@ -31,6 +33,7 @@ function pack(p: Progress): Packed {
     s: Object.keys(p.tips),
     b: p.best,
     a: Object.entries(p.a4 ?? {}).map(([id, s]) => [id, s.pos, s.ok, s.bad, s.sb ?? 0, s.t, s.g ?? 1, s.eb ? 1 : 0]),
+    k: (p.exams ?? []).map((e) => [e.def, e.ts, e.pts, e.max, e.grade]),
   };
 }
 
@@ -44,6 +47,7 @@ function unpack(k: Packed): Progress {
   p.best = k.b ?? 0;
   for (const [id, pos, ok, bad, sb, t, g, eb] of k.a ?? [])
     p.a4[id] = { pos, ok, bad, sb: sb || undefined, t, g: g ?? 1, eb: eb || pos > 0 ? 1 : undefined };
+  p.exams = (k.k ?? []).map(([def, ts, pts, max, grade]) => ({ def, ts, pts, max, grade, parts: {} }));
   p.old = 1;
   p.oldA4 = 1;
   return p;

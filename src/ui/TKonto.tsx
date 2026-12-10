@@ -35,6 +35,7 @@ import {
   type TView,
 } from '../store/progress';
 import { Btn, CheckList, Footer, Html, Modal, Note, ProgressBar, ResultBox, Reveal, SolutionTable, TaskText } from './common';
+import { formatAmount } from './exercises/BookingEditor';
 import { IconPlus, IconX } from './icons';
 
 const emptyState = (): A4State => ({ pos: 0, ok: [], bad: [], t: 0 });
@@ -175,7 +176,7 @@ function CellView({ c, hl, sb, post }: { c: Cell; hl: number | null; sb?: SbMode
           placeholder="Betrag"
           value={c.e.amt}
           autoFocus={c.e.id === post!.focusId}
-          onChange={(e) => post!.set(c.e.id, e.target.value)}
+          onChange={(e) => post!.set(c.e.id, formatAmount(e.target.value))}
           onBlur={() => {
             if (!Number.isNaN(v) && c.e.amt.trim()) post!.set(c.e.id, eur(v));
           }}
@@ -197,7 +198,7 @@ function CellView({ c, hl, sb, post }: { c: Cell; hl: number | null; sb?: SbMode
         placeholder="Saldo"
         value={sb!.vals[c.k] ?? ''}
         disabled={!!sb!.res}
-        onChange={(e) => sb!.set(c.k, e.target.value)}
+        onChange={(e) => sb!.set(c.k, formatAmount(e.target.value))}
         onBlur={(e) => {
           const v = parseNum(e.target.value);
           if (!Number.isNaN(v)) sb!.set(c.k, eur(v));
@@ -302,7 +303,7 @@ export function AccountsView(p: ViewProps & { view: TView }) {
 }
 
 /** Anfangsbestaende wie in der Klausur-Tabelle (zum Uebertragen). */
-function OpeningTable({ task }: { task: A4Task }) {
+export function OpeningTable({ task }: { task: A4Task }) {
   return (
     <table className="ktab ktab-eb">
       <thead>

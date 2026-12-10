@@ -28,18 +28,31 @@ interface Entry {
   ex: Exercise;
 }
 
+/**
+ * Reihenfolge bei jedem Start neu mischen. Mehrteilige Aufgaben (gleiche Ausgangslage
+ * direkt hintereinander) bleiben als Block in ihrer Reihenfolge zusammen.
+ */
+export function shuffleBlocks(list: Exercise[]): Exercise[] {
+  const blocks: Exercise[][] = [];
+  list.forEach((e, i) => {
+    if (i > 0 && sameCtx(list[i - 1], e)) blocks[blocks.length - 1].push(e);
+    else blocks.push([e]);
+  });
+  return shuffle(blocks).flat();
+}
+
 function buildQueue(spec: SessionSpec): Exercise[] {
-  if (spec.kind === 'review') return spec.ids.map(fromId).filter((x): x is Exercise => !!x);
+  if (spec.kind === 'review') return shuffleBlocks(spec.ids.map(fromId).filter((x): x is Exercise => !!x));
   if (spec.kind === 'practice') {
-    const list = spec.ids.map(fromId).filter((x): x is Exercise => !!x);
+    const list = shuffleBlocks(spec.ids.map(fromId).filter((x): x is Exercise => !!x));
     const extra = list.length >= 5 ? extraFor(spec.extra) : null;
     if (extra) list.splice(1 + Math.floor(Math.random() * (list.length - 1)), 0, extra);
     return list;
   }
   const L = spec.lesson;
   let list = L.pool.map(fromId).filter((x): x is Exercise => !!x);
-  if (L.shuffle) list = shuffle(list);
-  else list = [...list.filter((e) => e.kind !== 'open'), ...list.filter((e) => e.kind === 'open')];
+  // gemischt; offene Fragen (zum Selbstbewerten) bleiben am Ende
+  list = [...shuffleBlocks(list.filter((e) => e.kind !== 'open')), ...shuffleBlocks(list.filter((e) => e.kind === 'open'))];
   const extra = extraFor(L.extra);
   if (extra) {
     const at = 1 + Math.floor(Math.random() * Math.max(1, list.length - 1));

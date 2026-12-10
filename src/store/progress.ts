@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { buildExam, scoreExam, type Answer, type ExamItem } from '../domain/exam';
 import { LESSONS } from '../engine/course';
 import { isTracked } from '../engine/exercise';
 import { dayNum, isDue, minuteNow, review, type Card } from './srs';
@@ -30,6 +31,27 @@ export interface A4State {
   eb?: 1;
 }
 
+/** Laufende (oder gerade abgegebene) Klausur. */
+export interface ExamRun {
+  def: string;
+  /** Startzeit (ms) */
+  start: number;
+  items: ExamItem[];
+  ans: Record<number, Answer>;
+  /** Abgabezeit (ms) */
+  end?: number;
+}
+
+/** Ergebnis einer abgegebenen Klausur. */
+export interface ExamResult {
+  def: string;
+  ts: number;
+  pts: number;
+  max: number;
+  grade: string;
+  parts: Record<string, [number, number]>;
+}
+
 /** Darstellung der T-Konten: Tabelle wie in der Klausur oder T-Konten wie auf den Folien. */
 export type TView = 'table' | 'tkonto';
 
@@ -55,6 +77,10 @@ export interface Progress {
   settings: Settings;
   /** T-Konten-Aufgaben: Aufgaben-ID -> Stand */
   a4: Record<string, A4State>;
+  /** laufende oder zuletzt abgegebene Klausur */
+  examRun?: ExamRun | null;
+  /** Klausur-Ergebnisse */
+  exams: ExamResult[];
   /** alter Trainer schon uebernommen */
   old?: 1;
   /** T-Konten aus dem alten Trainer schon uebernommen */
@@ -78,6 +104,7 @@ export function emptyProgress(): Progress {
     best: 0,
     settings: { bank: true, goal: 20, tview: 'table' },
     a4: {},
+    exams: [],
   };
 }
 
@@ -99,6 +126,7 @@ function load(): Progress {
     ...raw,
     settings: { ...base.settings, ...(raw.settings ?? {}) },
     a4: raw.a4 ?? {},
+    exams: raw.exams ?? [],
   } as Progress;
   // Aeltere Staende: falsch uebernommene T-Konten-Karten entfernen, T-Konten nachtraeglich uebernehmen.
   if (!p.oldA4) {
@@ -280,6 +308,46 @@ export function a4Reset(task: string) {
   setA4(task, { pos: 0, ok: [], bad: [], t: minuteNow(), g: newSeed() });
 }
 
+// ---------- Klausuren ----------
+
+/** Neue Klausur starten (Zufallsklausur: neu gemischt). Ersetzt eine laufende. */
+export function examStart(def: string) {
+  commit({ ...state, examRun: { def, start: Date.now(), items: buildExam(def), ans: {} } });
+}
+
+export function examAnswer(i: number, a: Answer) {
+  const r = state.examRun;
+  if (!r || r.end) return;
+  commit({ ...state, examRun: { ...r, ans: { ...r.ans, [i]: a } } });
+}
+
+/** Abgeben: bewerten, Ergebnis speichern, XP. */
+export function examSubmit() {
+  const r = state.examRun;
+  if (!r || r.end) return;
+  const end = Date.now();
+  const s = scoreExam(r.def, r.items, r.ans);
+  const res: ExamResult = { def: r.def, ts: end, pts: s.pts, max: s.max, grade: s.grade.text, parts: s.parts };
+  commit({ ...state, examRun: { ...r, end }, exams: [...state.exams, res].slice(-50) });
+  // XP und Serie nur, wenn wirklich etwas geschafft wurde
+  if (s.pts > 0) completeLesson(null, s.pts / s.max, 10);
+}
+
+/** Offene Frage nach der Abgabe selbst bewerten – Ergebnis passt sich an. */
+export function examSelfRate(i: number, self: 0 | 1 | 2) {
+  const r = state.examRun;
+  if (!r || !r.end) return;
+  const a = r.ans[i];
+  const ans = { ...r.ans, [i]: { kind: 'open' as const, text: a?.kind === 'open' ? a.text : '', self } };
+  const s = scoreExam(r.def, r.items, ans);
+  const exams = state.exams.map((e) => (e.ts === r.end ? { ...e, pts: s.pts, grade: s.grade.text, parts: s.parts } : e));
+  commit({ ...state, examRun: { ...r, ans }, exams });
+}
+
+export function examDiscard() {
+  commit({ ...state, examRun: null });
+}
+
 export function markTipsSeen(unitId: string) {
   if (state.tips[unitId]) return;
   commit({ ...state, tips: { ...state.tips, [unitId]: 1 } });
@@ -412,7 +480,9 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
     const rank = (x: A4State) => (x.sb ? 1e6 : 0) + x.pos;
     if (!o || rank(s) > rank(o) || (rank(s) === rank(o) && s.t > o.t)) a4[id] = s;
   }
-  const merged: Progress = { ...a, cards, lessons, xp, err, a4, tips: { ...a.tips, ...b.tips } };
+  // Klausur-Ergebnisse: beide Listen zusammen, doppelte (gleiche Abgabezeit) nur einmal
+  const exams = [...(a.exams ?? []), ...(b.exams ?? []).filter((e) => !(a.exams ?? []).some((x) => x.ts === e.ts))].sort((x, y) => x.ts - y.ts).slice(-50);
+  const merged: Progress = { ...a, cards, lessons, xp, err, a4, exams, tips: { ...a.tips, ...b.tips } };
   merged.best = Math.max(a.best, b.best, streakOf(merged).days);
   return merged;
 }

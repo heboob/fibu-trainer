@@ -3,7 +3,8 @@ import type { Lesson } from '../engine/course';
 import { UNIT_BY_ID } from '../engine/course';
 import { dueIds, streakOf, useProgress, xpToday } from '../store/progress';
 import { Btn, ProgressBar } from './common';
-import { IconBolt, IconChart, IconFlame, IconGrid, IconMore, IconPath, IconRepeat, Logo } from './icons';
+import { ExamScreen, KlausurenScreen } from './Exams';
+import { IconBolt, IconChart, IconExam, IconFlame, IconGear, IconGrid, IconPath, IconRepeat, Logo } from './icons';
 import { LessonScreen, type SessionSpec } from './Lesson';
 import { MoreScreen } from './More';
 import { PathScreen, currentLesson } from './Path';
@@ -12,21 +13,24 @@ import { StatsScreen } from './Stats';
 import { TKontoScreen } from './TKonto';
 import { TopicsScreen, type PracticeFn } from './Topics';
 
-type Tab = 'learn' | 'topics' | 'review' | 'stats' | 'more';
+type Tab = 'learn' | 'topics' | 'exams' | 'review' | 'stats' | 'more';
 
 const TABS: { id: Tab; label: string; Icon: typeof IconPath }[] = [
   { id: 'learn', label: 'Lernen', Icon: IconPath },
   { id: 'topics', label: 'Themen', Icon: IconGrid },
+  { id: 'exams', label: 'Klausuren', Icon: IconExam },
   { id: 'review', label: 'Wiederholen', Icon: IconRepeat },
   { id: 'stats', label: 'Statistik', Icon: IconChart },
-  { id: 'more', label: 'Mehr', Icon: IconMore },
 ];
+/** Seitenleiste am PC: alle Reiter plus Einstellungen; am Handy liegen die Einstellungen oben rechts. */
+const SIDE_TABS = [...TABS, { id: 'more' as Tab, label: 'Mehr', Icon: IconGear }];
 
 export function App() {
   const p = useProgress();
   const [tab, setTab] = useState<Tab>('learn');
   const [session, setSession] = useState<SessionSpec | null>(null);
   const [a4, setA4] = useState<string | null>(null);
+  const [exam, setExam] = useState(false);
   const streak = streakOf(p);
   const due = dueIds(p).length;
   const today = xpToday(p);
@@ -44,13 +48,13 @@ export function App() {
   const cur = currentLesson(p);
 
   return (
-    <div className={`app${session || a4 ? ' has-lesson' : ''}`}>
+    <div className={`app${session || a4 || exam ? ' has-lesson' : ''}`}>
       <nav className="side" aria-label="Hauptnavigation">
         <div className="brand">
           <Logo size={34} />
           <span>FiBu-Trainer</span>
         </div>
-        {TABS.map(({ id, label, Icon }) => (
+        {SIDE_TABS.map(({ id, label, Icon }) => (
           <button key={id} type="button" className={`side-btn${tab === id ? ' is-on' : ''}`} onClick={() => go(id)} aria-current={tab === id ? 'page' : undefined}>
             <Icon size={26} />
             <span>{label}</span>
@@ -77,12 +81,16 @@ export function App() {
               <IconRepeat size={22} />
               {due}
             </button>
+            <button type="button" className={`chip-top chip-gear${tab === 'more' ? ' is-on' : ''}`} onClick={() => go('more')} title="Mehr: Einstellungen, Geräte übertragen" aria-label="Mehr: Einstellungen, Geräte übertragen">
+              <IconGear size={22} />
+            </button>
           </div>
         </header>
 
         <main className="content">
           {tab === 'learn' && <PathScreen onStart={startLesson} />}
           {tab === 'topics' && <TopicsScreen onPractice={startPractice} onOpenA4={setA4} />}
+          {tab === 'exams' && <KlausurenScreen onOpen={() => setExam(true)} />}
           {tab === 'review' && <ReviewScreen onStart={startReview} />}
           {tab === 'stats' && <StatsScreen />}
           {tab === 'more' && <MoreScreen />}
@@ -142,6 +150,7 @@ export function App() {
 
       {session && <LessonScreen key={JSON.stringify(session.kind === 'lesson' ? session.lesson.id : session.ids)} spec={session} onClose={() => setSession(null)} />}
       {a4 && <TKontoScreen key={a4} taskId={a4} onClose={() => setA4(null)} />}
+      {exam && <ExamScreen onClose={() => setExam(false)} />}
     </div>
   );
 }

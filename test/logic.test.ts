@@ -7,6 +7,8 @@ import { genBooking } from '../src/domain/generate';
 import { TASKS, accountOrder, accountsAt, saldoOf, sbSide, stepItem } from '../src/domain/tkonto';
 import type { Row } from '../src/domain/types';
 import { formatAmount, resolveAccount } from '../src/ui/exercises/BookingEditor';
+import { dhbwGrade } from '../src/domain/dhbw';
+import { a4Solution, afaPlan, buildExam, scoreExam, type Answer, type ExamItem } from '../src/domain/exam';
 import { GF_ITEMS, gfClass } from '../src/domain/grundfall';
 import { ALL_IDS, LESSONS, UNITS } from '../src/engine/course';
 import { fromId } from '../src/engine/exercise';
@@ -123,6 +125,103 @@ describe('Zahlen', () => {
     expect(parseNum('abc')).toBeNaN();
     expect(eur(11662)).toBe('11.662');
     expect(eur(313.74)).toBe('313,74');
+  });
+});
+
+describe('DHBW-Noten (Studienbereich Wirtschaft, Tabelle 05.07.2022)', () => {
+  const g = (p: number, max: number) => dhbwGrade(p, max).text;
+  it('60-Punkte-Spalte', () => {
+    expect(g(60, 60)).toBe('1,0');
+    expect(g(59.5, 60)).toBe('1,0');
+    expect(g(59, 60)).toBe('1,1');
+    expect(g(58.5, 60)).toBe('1,1');
+    expect(g(57, 60)).toBe('1,3');
+    expect(g(52.5, 60)).toBe('1,7');
+    expect(g(40, 60)).toBe('3,0');
+    expect(g(39.5, 60)).toBe('3,0');
+    expect(g(30.5, 60)).toBe('3,9');
+    expect(g(30, 60)).toBe('4,0');
+    expect(g(29.5, 60)).toBe('4,1');
+    expect(g(28.5, 60)).toBe('4,1');
+    expect(g(28, 60)).toBe('4,2');
+    expect(g(20.5, 60)).toBe('4,9');
+    expect(g(20, 60)).toBe('5,0');
+    expect(dhbwGrade(30, 60).passed).toBe(true);
+    expect(dhbwGrade(29.5, 60).passed).toBe(false);
+  });
+  it('100-Punkte-Spalte', () => {
+    expect(g(98.5, 100)).toBe('1,0');
+    expect(g(97, 100)).toBe('1,1');
+    expect(g(95.5, 100)).toBe('1,2');
+    expect(g(93.5, 100)).toBe('1,3');
+    expect(g(50, 100)).toBe('4,0');
+    expect(g(47, 100)).toBe('4,1');
+    expect(g(46.5, 100)).toBe('4,2');
+    expect(g(33.5, 100)).toBe('4,9');
+    expect(g(33, 100)).toBe('5,0');
+  });
+});
+
+describe('Klausuren', () => {
+  const perfect = (items: ExamItem[]): Record<number, Answer> =>
+    Object.fromEntries(
+      items.map((x, i): [number, Answer] => {
+        const slots = (rows: Row[]) => rows.map(([k, v]) => ({ k, text: '', amt: String(v).replace('.', ',') }));
+        if (x.kind === 'gfc') return [i, { kind: 'gfc', v: x.gf! }];
+        if (x.kind === 'num') return [i, { kind: 'num', v: String(x.a) }];
+        if (x.kind === 'open') return [i, { kind: 'open', text: 'x', self: 2 }];
+        if (x.kind === 'bs') return [i, x.none ? { kind: 'bs', S: [], H: [], none: true } : { kind: 'bs', S: slots(x.S!), H: slots(x.H!) }];
+        if (x.kind === 'afa') return [i, { kind: 'afa', X: '100000', rows: afaPlan(100000).map((r) => [String(r.a).replace('.', ','), String(r.rw).replace('.', ',')]) }];
+        return [i, { kind: 'a4', entries: a4Solution(x.task!).map((e) => ({ k: e.k, side: e.side, amt: String(e.v).replace('.', ',') })) }];
+      }),
+    );
+
+  it('Zufallsklausur hat 60 Punkte und ist jedes Mal anders', () => {
+    const a = buildExam('ZK');
+    const b = buildExam('ZK');
+    for (const items of [a, b]) {
+      expect(items.reduce((s, x) => s + x.p, 0)).toBeCloseTo(60, 6);
+      expect(items.filter((x) => x.part === 'A3').length).toBe(8);
+      expect(items.filter((x) => x.kind === 'a4').length).toBe(1);
+    }
+    expect(a.map((x) => x.q).join('|')).not.toBe(b.map((x) => x.q).join('|'));
+  });
+
+  it('perfekte Antworten ergeben volle Punkte und 1,0', () => {
+    for (const id of ['ZK', 'AK1', 'AK2', 'AK3']) {
+      const items = buildExam(id);
+      const s = scoreExam(id, items, perfect(items));
+      expect(s.pts, id).toBe(s.max);
+      expect(s.grade.text, id).toBe('1,0');
+    }
+  });
+
+  it('nichts beantwortet ergibt 0 Punkte und 5,0', () => {
+    const items = buildExam('ZK');
+    const s = scoreExam('ZK', items, {});
+    expect(s.pts).toBe(0);
+    expect(s.grade.text).toBe('5,0');
+  });
+
+  it('Folgefehler: falscher A3-Buchungssatz, richtig übertragen, zählt in A4', () => {
+    const items = buildExam('AK1');
+    const ans = perfect(items);
+    const j = items.findIndex((x) => x.kind === 'bs' && x.task === 'T3');
+    const x = items[j];
+    // falsches, aber ausgeglichenes Gegenkonto: 2880 statt dem ersten Haben-Konto
+    const wrongH: Row[] = x.H!.map(([k, v], i) => [i === 0 ? (k === '2880' ? '2800' : '2880') : k, v]);
+    ans[j] = { kind: 'bs', S: x.S!.map(([k, v]) => ({ k, text: '', amt: String(v) })), H: wrongH.map(([k, v]) => ({ k, text: '', amt: String(v) })) };
+    const a4i = items.findIndex((y) => y.kind === 'a4');
+    const a4 = ans[a4i] as Extract<Answer, { kind: 'a4' }>;
+    // in A4 genau die eigene (falsche) Buchung uebertragen
+    const sol = a4Solution('T3');
+    const own = sol.filter((e) => e.step === x.step);
+    const rest = a4.entries.filter((e) => !own.some((o) => o.k === e.k && o.side === e.side && Math.abs(parseFloat(e.amt.replace(',', '.')) - o.v) < 0.01));
+    ans[a4i] = { kind: 'a4', entries: [...rest, ...x.S!.map(([k, v]) => ({ k, side: 'S' as const, amt: String(v) })), ...wrongH.map(([k, v]) => ({ k, side: 'H' as const, amt: String(v) }))] };
+    const s = scoreExam('AK1', items, ans);
+    expect(s.items[a4i].a4!.ff).toBe(1);
+    expect(s.items[a4i].pts).toBe(items[a4i].p);
+    expect(s.items[j].pts).toBeLessThan(items[j].p);
   });
 });
 
