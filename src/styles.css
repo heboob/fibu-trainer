@@ -3822,3 +3822,194 @@ ul.plain li + li {
     margin-top: 0;
   }
 }
+
+/* ---------- Zuschauen (Live-Loesung) ---------- */
+.think {
+  margin: 14px 0;
+  padding: 14px;
+  border: 2px solid var(--accent);
+  border-radius: 16px;
+  background: var(--bg);
+}
+.think-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.think-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+.think-all {
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.think-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.th {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.th-l {
+  align-self: flex-start;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.th-read {
+  background: var(--bg-2);
+}
+.th-think .th-l {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.th-post {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: var(--accent-soft);
+}
+.th-post .th-l {
+  background: var(--accent);
+  color: #fff;
+}
+.th-check {
+  border-color: var(--ok);
+  background: var(--ok-bg);
+}
+.th-check .th-l {
+  background: var(--ok);
+  color: #fff;
+}
+.th-tip {
+  border-color: var(--warn);
+  background: var(--warn-bg);
+}
+.th-tip .th-l {
+  background: var(--warn);
+  color: #fff;
+}
+.th.is-new {
+  animation: th-in 0.35s ease-out;
+}
+@keyframes th-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.th-typing {
+  flex-direction: row;
+  align-self: flex-start;
+  gap: 5px;
+  padding: 12px 14px;
+}
+.th-typing span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: th-dot 1s infinite ease-in-out;
+}
+.th-typing span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.th-typing span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes th-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+/* Eintrag, der beim Zuschauen gerade erscheint */
+.te.is-live {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  animation: te-live 0.8s ease-out;
+}
+@keyframes te-live {
+  0% {
+    transform: scale(0.85);
+    background: var(--accent);
+    color: #fff;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.a4-pin-live {
+  border: 2px solid var(--accent);
+  background: var(--bg);
+}
+.a4-pin-live .a4-pin-l {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+/* drei Knoepfe unten (Zuschauen, Loesung, Pruefen) passen auch aufs Handy */
+@media (max-width: 520px) {
+  .foot-idle .foot-sec {
+    gap: 6px;
+  }
+  .foot-idle .foot-sec .btn,
+  .foot-idle .foot-main {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .th.is-new,
+  .te.is-live,
+  .th-typing span {
+    animation: none;
+  }
+}
+.ktab td:empty {
+  height: 30px;
+}
+.think {
+  scroll-margin-top: 84px;
+}
+.a4-pin-live .a4-pin-q {
+  -webkit-line-clamp: 5;
+  line-clamp: 5;
+}

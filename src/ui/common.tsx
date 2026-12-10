@@ -218,7 +218,7 @@ export function Footer({
             </div>
           </div>
         )}
-        {tone === 'idle' && secondary.length > 0 && (
+        {secondary.length > 0 && (
           <div className="foot-sec">
             {secondary.map((a) => (
               <Btn key={a.label} variant="ghost" onClick={a.onClick} disabled={a.disabled}>

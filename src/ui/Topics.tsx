@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { UNIT_BY_ID } from '../engine/course';
 import { fromId } from '../engine/exercise';
 import { TOPIC_BY_ID, TOPIC_GROUPS, TOPIC_IDS, labelOf, type Topic } from '../engine/topics';
-import { TASKS } from '../domain/tkonto';
+import { PRACTICE_TASKS } from '../domain/tkonto';
 import { SOLID_BOX, pickPractice, statsOf, statusOf, useProgress, type A4State, type Stats } from '../store/progress';
 import { Btn, Modal } from './common';
 import { IconBook, IconChevron, IconExternal } from './icons';
@@ -39,7 +39,6 @@ function Counts({ s }: { s: Stats }) {
 
 const CLASSIC = [
   ['Rechnen und Abgrenzung', 'Abschreibung, Skonto, USt, EK-Vergleich, Abgrenzung mit immer neuen Zahlen'],
-  ['Probeklausuren', 'Probe- und Altklausuren mit Zeit, Punkten und Note'],
 ] as const;
 
 /** Stand einer T-Konten-Aufgabe als Balken-Statistik. */
@@ -106,9 +105,9 @@ export function TopicsScreen({ onPractice, onOpenA4 }: { onPractice: PracticeFn;
       ))}
 
       <section>
-        <h2 className="sec-title">A4 · T-Konten und Abschluss</h2>
+        <h2 className="sec-title">T-Konten und Abschluss</h2>
         <div className="topic-list">
-          {TASKS.map((t) => {
+          {PRACTICE_TASKS.map((t) => {
             const st = p.a4[t.id];
             const s = a4Stats(st, t.steps.length);
             return (

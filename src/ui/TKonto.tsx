@@ -20,6 +20,7 @@ import {
   type TAccount,
   type TEntry,
 } from '../domain/tkonto';
+import { THOUGHT_LABEL, thinkClosing, thinkOpening, thinkStep, type Thought } from '../domain/think';
 import type { Row, Side } from '../domain/types';
 import {
   a4Advance,
@@ -36,7 +37,7 @@ import {
 } from '../store/progress';
 import { Btn, CheckList, Footer, Html, Modal, Note, ProgressBar, ResultBox, Reveal, SolutionTable, TaskText } from './common';
 import { formatAmount } from './exercises/BookingEditor';
-import { IconPlus, IconX } from './icons';
+import { IconPlay, IconPlus, IconX } from './icons';
 
 const emptyState = (): A4State => ({ pos: 0, ok: [], bad: [], t: 0 });
 
@@ -72,6 +73,8 @@ interface SbMode {
   set: (k: string, v: string) => void;
   /** nach dem Pruefen: richtig/falsch je Konto */
   res: Record<string, boolean> | null;
+  /** beim Vormachen gesperrt */
+  lock?: boolean;
 }
 
 /** Eigener Eintrag in einem Konto (noch nicht geprueft). */
@@ -91,6 +94,8 @@ export interface PostMode {
   remove: (id: number) => void;
   marks: Record<number, Mark>;
   focusId: number | null;
+  /** beim Vormachen: Eintraege nur anzeigen, nichts bearbeiten */
+  readonly?: boolean;
 }
 
 interface ViewProps {
@@ -123,7 +128,7 @@ function cellsOf(a: TAccount, side: Side, p: ViewProps, sbv: Record<string, numb
   if (hasSb && p.sb) cells.push({ kind: 'sbIn', k: a.k });
   // Loesung zeigen: am Ende immer, beim Pruefen nur dort, wo der eigene Wert falsch war
   if (hasSb && (p.showSB || p.sb?.res?.[a.k] === false)) cells.push({ kind: 'sbSol', v: sbv[a.k] });
-  if (p.post) cells.push({ kind: 'add', k: a.k, side });
+  if (p.post && !p.post.readonly) cells.push({ kind: 'add', k: a.k, side });
   return cells;
 }
 
@@ -164,6 +169,13 @@ function CellView({ c, hl, sb, post }: { c: Cell; hl: number | null; sb?: SbMode
         <IconPlus size={15} />
       </button>
     );
+  if (c.kind === 'post' && post!.readonly)
+    return (
+      <span className="te te-post is-live">
+        {c.e.label && <span className="te-l">{c.e.label}</span>}
+        <span className="te-v">{c.e.amt}</span>
+      </span>
+    );
   if (c.kind === 'post') {
     const m = post!.marks[c.e.id];
     const v = parseNum(c.e.amt);
@@ -197,7 +209,7 @@ function CellView({ c, hl, sb, post }: { c: Cell; hl: number | null; sb?: SbMode
         autoComplete="off"
         placeholder="Saldo"
         value={sb!.vals[c.k] ?? ''}
-        disabled={!!sb!.res}
+        disabled={!!sb!.res || sb!.lock}
         onChange={(e) => sb!.set(c.k, formatAmount(e.target.value))}
         onBlur={(e) => {
           const v = parseNum(e.target.value);
@@ -231,7 +243,7 @@ function TableView(p: ViewProps) {
         const total = closedSum(a, p, sbv);
         const n = Math.max(S.length, H.length, 1);
         return (
-          <tbody key={k} className={a.S.concat(a.H).some((e) => e.step === p.hl) ? 'has-new' : ''}>
+          <tbody key={k} data-acc={k} className={a.S.concat(a.H).some((e) => e.step === p.hl) ? 'has-new' : ''}>
             <tr className="ktab-acc">
               <th colSpan={2} scope="rowgroup">
                 <b>{k}</b> {accName(k)}
@@ -273,7 +285,7 @@ function TGridView(p: ViewProps) {
         const total = closedSum(a, p, sbv);
         const isNew = a.S.concat(a.H).some((e) => e.step === p.hl);
         return (
-          <section key={k} className={`tk${k === '8020' ? ' tk-wide' : ''}${isNew ? ' has-new' : ''}`} aria-label={`${k} ${accName(k)}`}>
+          <section key={k} data-acc={k} className={`tk${k === '8020' ? ' tk-wide' : ''}${isNew ? ' has-new' : ''}`} aria-label={`${k} ${accName(k)}`}>
             <header className="tk-h" title={`${k} ${accName(k)}`}>
               <span>S</span>
               <span className="tk-n">
@@ -330,7 +342,50 @@ export function OpeningTable({ task }: { task: A4Task }) {
   );
 }
 
-type Final = { res: BookingResult | null; ok: boolean; firstOk: boolean; skip: boolean };
+type Final = { res: BookingResult | null; ok: boolean; firstOk: boolean; skip: boolean; watched?: boolean };
+
+/** Zuschauen: Gedanken nacheinander, mit Eintraegen in die Konten. */
+interface Watch {
+  th: Thought[];
+  shown: number;
+  done: boolean;
+}
+
+const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Live-Loesung: Gedankengang Schritt fuer Schritt, der aktuelle wird gerade "gedacht". */
+function ThinkPanel({ w, onAll }: { w: Watch; onAll: () => void }) {
+  const running = !w.done && w.shown < w.th.length;
+  return (
+    <section className="think" aria-label="Lösungsweg zum Zuschauen">
+      <div className="think-h">
+        <span className="think-badge">
+          <IconPlay size={14} /> {w.done ? 'Lösungsweg' : 'Live-Lösung'}
+        </span>
+        {!w.done && (
+          <button type="button" className="think-all" onClick={onAll}>
+            Alles sofort zeigen
+          </button>
+        )}
+      </div>
+      <ol className="think-list" aria-live="polite">
+        {w.th.slice(0, w.shown).map((x, i) => (
+          <li key={i} className={`th th-${x.kind}${!w.done && i === w.shown - 1 ? ' is-new' : ''}`}>
+            <span className="th-l">{THOUGHT_LABEL[x.kind]}</span>
+            <span className="th-t">{x.t}</span>
+          </li>
+        ))}
+        {running && (
+          <li className="th th-typing" aria-label="denkt nach">
+            <span />
+            <span />
+            <span />
+          </li>
+        )}
+      </ol>
+    </section>
+  );
+}
 
 /** Arbeitsbereich einer T-Konten-Aufgabe (Klausur A4): alles selbst in die Konten eintragen. */
 export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () => void }) {
@@ -352,6 +407,9 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
   const [sbVals, setSbVals] = useState<Record<string, string>>({});
   const [sbRes, setSbRes] = useState<Record<string, boolean> | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [watch, setWatch] = useState<Watch | null>(null);
+  const [autoWatch, setAutoWatch] = useState(false);
+  const [sbWatched, setSbWatched] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const accRef = useRef<HTMLElement>(null);
 
@@ -394,6 +452,7 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
   };
 
   const resetStep = () => {
+    setWatch(null);
     setPending([]);
     setTries(0);
     setWarn(null);
@@ -402,12 +461,14 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
     setFinal(null);
   };
 
+  const watching = !!watch && !watch.done;
   const post: PostMode | undefined =
     item && !final
       ? {
           entries: pending,
-          focusId,
+          focusId: watching ? null : focusId,
           marks,
+          readonly: watching,
           add: (k, side) => {
             const id = nextId.current++;
             setPending((x) => [...x, { id, k, side, amt: '', label }]);
@@ -482,29 +543,126 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
     }
   };
 
-  const checkSB = (skipSB = false) => {
+  const checkSB = (mode: 'check' | 'skip' | 'watch' = 'check') => {
     const res: Record<string, boolean> = {};
     let ok = 0;
     for (const { k, v } of task.sb) {
       const u = parseNum(sbVals[k] ?? '');
-      res[k] = !skipSB && near(u, v);
-      if (res[k]) ok++;
+      res[k] = mode === 'watch' || (mode === 'check' && near(u, v));
+      if (mode === 'check' && res[k]) ok++;
     }
+    if (mode === 'watch') setSbVals(Object.fromEntries(task.sb.map((x) => [x.k, eur(x.v)])));
+    setSbWatched(mode === 'watch');
     setSbRes(res);
     a4SetSB(taskId, [ok, task.sb.length]);
     completeLesson(null, ok / task.sb.length, 10);
   };
+
+  // ---------- Zuschauen ----------
+
+  /** Konto in der naechsten scrollbaren Flaeche ins Bild holen (Handy: ganze Seite, PC: Kontenspalte). */
+  const scrollToAcc = (k: string) => {
+    const el = ref.current?.querySelector<HTMLElement>(`[data-acc="${k}"]`);
+    if (!el) return;
+    let sc: HTMLElement | null = el.parentElement;
+    while (sc && !(sc.scrollHeight > sc.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+    if (!sc) return;
+    const r = el.getBoundingClientRect();
+    const box = sc.getBoundingClientRect();
+    const target = box.top + box.height * (sc === ref.current ? 0.42 : 0.3);
+    sc.scrollBy({ top: r.top - target, behavior: reduceMotion() ? 'auto' : 'smooth' });
+  };
+
+  const applyThought = (x: Thought, scroll = true) => {
+    if (!x.k || !x.side || x.v == null) return;
+    const { k, side, v } = x;
+    if (phase === 'sb') setSbVals((o) => ({ ...o, [k]: eur(v) }));
+    else {
+      const id = nextId.current++;
+      setPending((l) => [...l, { id, k, side, amt: eur(v), label }]);
+    }
+    if (scroll) requestAnimationFrame(() => scrollToAcc(k));
+  };
+
+  const startWatch = () => {
+    if (watching) return;
+    const th = phase === 'eb' ? thinkOpening(task) : phase === 'steps' && item ? thinkStep(task, st.pos, given, item.q) : phase === 'sb' ? thinkClosing(task) : null;
+    if (!th) return;
+    if (tries === 0 && phase === 'steps') a4First(taskId, st.pos, false, 'Lösung angesehen');
+    setPending([]);
+    setMarks({});
+    setHint(null);
+    setWarn(null);
+    if (phase === 'sb') {
+      setSbVals({});
+      setSbRes(null);
+    }
+    setWatch({ th, shown: 0, done: false });
+    // Lösungsweg ins Bild holen (am Handy liegt er unter der Aufgabe)
+    requestAnimationFrame(() => ref.current?.querySelector('.think')?.scrollIntoView({ block: 'start', behavior: reduceMotion() ? 'auto' : 'smooth' }));
+  };
+
+  const endWatch = () => {
+    setWatch((w) => w && { ...w, shown: w.th.length, done: true });
+    if (phase === 'sb') checkSB('watch');
+    else {
+      setFinal({ res: null, ok: false, firstOk: false, skip: true, watched: true });
+      setPending([]);
+      setMarks({});
+    }
+  };
+
+  /** Rest ohne Animation zeigen. */
+  const showAll = () => {
+    if (!watch || watch.done) return;
+    watch.th.slice(watch.shown).forEach((x) => applyThought(x, false));
+    endWatch();
+  };
+
+  const stopWatch = () => {
+    setWatch(null);
+    setPending([]);
+    if (phase === 'sb') setSbVals({});
+  };
+
+  // Abspielen: naechster Gedanke nach einer Lesepause, die zur Laenge des vorigen passt
+  useEffect(() => {
+    if (!watch || watch.done) return;
+    if (watch.shown >= watch.th.length) {
+      const id = setTimeout(endWatch, reduceMotion() ? 0 : 1000);
+      return () => clearTimeout(id);
+    }
+    const prev = watch.th[watch.shown - 1];
+    const delay = reduceMotion() ? 0 : !prev ? 400 : Math.min(3600, 700 + prev.t.length * 24);
+    const id = setTimeout(() => {
+      applyThought(watch.th[watch.shown]);
+      setWatch((w) => w && { ...w, shown: w.shown + 1 });
+    }, delay);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [watch]);
+
+  // "Naechsten Schritt auch zeigen": nach dem Weiterschalten automatisch starten
+  useEffect(() => {
+    if (!autoWatch || final || watch) return;
+    if (phase === 'eb' || phase === 'steps' || phase === 'sb') {
+      setAutoWatch(false);
+      startWatch();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoWatch, phase, st.pos, final, watch]);
 
   const restart = () => {
     a4Reset(taskId);
     resetStep();
     setSbVals({});
     setSbRes(null);
+    setSbWatched(false);
     setConfirmReset(false);
   };
 
   const phs = phases(task);
-  const sbMode: SbMode | undefined = phase === 'sb' ? { vals: sbVals, set: (k, v) => setSbVals((x) => ({ ...x, [k]: v })), res: sbRes } : undefined;
+  const sbMode: SbMode | undefined = phase === 'sb' ? { vals: sbVals, set: (k, v) => setSbVals((x) => ({ ...x, [k]: v })), res: sbRes, lock: watching } : undefined;
   const sbOk = sbRes ? Object.values(sbRes).filter(Boolean).length : 0;
   const stepCount = N + 2;
   const doneCount = (ebDone ? 1 : 0) + posted + (st.sb ? 1 : 0) + (phase === 'eb' && final ? 1 : 0);
@@ -520,7 +678,7 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
 
       <main className="lesson-body a4-body">
         <div className="a4-head">
-          <div className="ex-head">Klausur A4 · T-Konten und Abschluss</div>
+          <div className="ex-head">T-Konten und Abschluss</div>
           <h1 className="a4-title">{task.t}</h1>
           <div className="a4-phases">
             <span className={`a4-ph${ebDone ? ' is-done' : ' is-cur'}`}>Anfangsbestände</span>
@@ -539,7 +697,7 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
 
         <div className="a4-grid">
           <div className="a4-main">
-            <details className="task-ctx a4-task" open={phase === 'eb' && !final}>
+            <details className="task-ctx a4-task" open={phase === 'eb' && !final && !watch}>
               <summary className="task-l">
                 <span>Aufgabe: Geschäftsfälle und Abschlussangaben</span>
               </summary>
@@ -588,7 +746,9 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
                   </>
                 )}
 
-                {!final && (
+                {watch && <ThinkPanel w={watch} onAll={showAll} />}
+
+                {!final && !watch && (
                   <div className="a4-how">
                     <span>
                       Trag {phase === 'eb' ? 'die Beträge' : 'die Buchung'} selbst ein: beim Konto in der Soll- oder Haben-Spalte auf <b>+</b> tippen, Betrag eingeben.
@@ -627,10 +787,16 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
                   <Reveal className="explain">
                     <ResultBox tone={final.ok ? 'ok' : final.skip ? 'warn' : 'bad'}>
                       <div className="rbox-t">
-                        {final.ok ? 'Richtig eingetragen – steht jetzt blau markiert in den Konten.' : final.skip ? 'Lösung – so steht es jetzt in den Konten.' : `${final.res?.msg ?? 'Nicht ganz.'} Die richtige Buchung steht jetzt in den Konten.`}
+                        {final.watched
+                          ? 'Vorgemacht – so wird gebucht. Die Einträge stehen jetzt blau markiert in den Konten.'
+                          : final.ok
+                            ? 'Richtig eingetragen – steht jetzt blau markiert in den Konten.'
+                            : final.skip
+                              ? 'Lösung – so steht es jetzt in den Konten.'
+                              : `${final.res?.msg ?? 'Nicht ganz.'} Die richtige Buchung steht jetzt in den Konten.`}
                       </div>
                     </ResultBox>
-                    {!final.ok && (
+                    {!final.ok && !final.watched && (
                       <>
                         <div className="lbl">{phase === 'eb' ? 'Anfangsbestände' : 'So wird gebucht'}</div>
                         <SolutionTable S={item.S} H={item.H} />
@@ -649,7 +815,14 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
                 </div>
                 <p className="q-text">Schließ die Bestandskonten ab: Trag in jedes Bestandskonto den Saldo ein, der ins Schlussbilanzkonto (SBK) geht.</p>
                 <div className="ask">Saldo = größere Seite minus kleinere Seite. Aktivkonten: Saldo im Haben, Passivkonten: im Soll.</div>
-                {sbRes && (
+                {watch && <ThinkPanel w={watch} onAll={showAll} />}
+                {sbRes && sbWatched && (
+                  <div className="rbox rbox-warn">
+                    <div className="rbox-t">Vorgemacht – alle Schlussbestände stehen jetzt in den Konten.</div>
+                    <p className="rbox-p">Gewinn laut GuV: {eur(task.gew)} €.</p>
+                  </div>
+                )}
+                {sbRes && !sbWatched && (
                   <div className={`rbox rbox-${sbOk === task.sb.length ? 'ok' : 'bad'}`}>
                     <div className="rbox-t">
                       {sbOk} von {task.sb.length} Schlussbeständen stimmen.
@@ -691,14 +864,22 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
                 <h2>Konten</h2>
                 <ViewSwitch value={view} />
               </div>
-              {item && !final && phase === 'steps' && (
+              {watching && (
+                <div className="a4-pin-task a4-pin-live" aria-hidden="true">
+                  <span className="a4-pin-l">
+                    <IconPlay size={11} /> Live-Lösung · {watch!.shown ? THOUGHT_LABEL[watch!.th[watch!.shown - 1].kind] : 'Lesen'}
+                  </span>
+                  <span className="a4-pin-q">{watch!.shown ? watch!.th[watch!.shown - 1].t : 'Ich lese die Aufgabe …'}</span>
+                </div>
+              )}
+              {item && !final && !watching && phase === 'steps' && (
                 <div className="a4-pin-task">
                   <span className="a4-pin-l">{PHASE_NAME[task.steps[st.pos].ph]}</span>
                   <span className="a4-pin-q">{item.q}</span>
                   {given && <span className="a4-pin-b">{bookingLine(item.S, item.H)}</span>}
                 </div>
               )}
-              {item && !final && phase === 'eb' && (
+              {item && !final && !watching && phase === 'eb' && (
                 <div className="a4-pin-task">
                   <span className="a4-pin-l">Anfangsbestände</span>
                   <div className="a4-pin-eb">
@@ -712,7 +893,7 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
                   </div>
                 </div>
               )}
-              {phase === 'sb' && !sbRes && (
+              {phase === 'sb' && !sbRes && !watching && (
                 <div className="a4-pin-task">
                   <span className="a4-pin-l">Schlussbestände</span>
                   <span className="a4-pin-q">Saldo jedes Bestandskontos ins grün umrandete Feld eintragen.</span>
@@ -732,21 +913,47 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
         )}
       </main>
 
-      {item && (
+      {item && watching && <Footer status="idle" primary={{ label: 'Alles zeigen', onClick: showAll }} secondary={[{ label: 'Selbst weitermachen', onClick: stopWatch }]} />}
+      {item && !watching && (
         <Footer
           status={final ? (final.ok ? (final.firstOk ? 'ok' : 'okTip') : final.skip ? 'skip' : 'bad') : 'idle'}
-          title={final ? (final.ok ? (final.firstOk ? 'Richtig!' : 'Richtig mit Tipp') : final.skip ? 'Lösung' : 'Nicht ganz') : undefined}
+          title={final ? (final.watched ? 'Vorgemacht' : final.ok ? (final.firstOk ? 'Richtig!' : 'Richtig mit Tipp') : final.skip ? 'Lösung' : 'Nicht ganz') : undefined}
           primary={final ? { label: 'Weiter', onClick: next } : { label: tries ? 'Nochmal prüfen' : 'Prüfen', onClick: check }}
-          secondary={final ? [] : [{ label: 'Lösung', onClick: skip }]}
+          secondary={
+            final
+              ? final.watched
+                ? [
+                    {
+                      label: 'Nächsten Schritt zeigen',
+                      onClick: () => {
+                        setAutoWatch(true);
+                        next();
+                      },
+                    },
+                  ]
+                : []
+              : [
+                  { label: 'Zuschauen', onClick: startWatch },
+                  { label: 'Lösung', onClick: skip },
+                ]
+          }
         />
       )}
-      {phase === 'sb' && (
+      {phase === 'sb' && watching && <Footer status="idle" primary={{ label: 'Alles zeigen', onClick: showAll }} secondary={[{ label: 'Selbst weitermachen', onClick: stopWatch }]} />}
+      {phase === 'sb' && !watching && (
         <Footer
-          status={sbRes ? (sbOk === task.sb.length ? 'ok' : 'bad') : 'idle'}
-          title={sbRes ? (sbOk === task.sb.length ? 'Alles richtig!' : 'Nicht ganz') : undefined}
-          sub={sbRes ? `${sbOk} von ${task.sb.length} Schlussbeständen` : undefined}
+          status={sbRes ? (sbWatched ? 'skip' : sbOk === task.sb.length ? 'ok' : 'bad') : 'idle'}
+          title={sbRes ? (sbWatched ? 'Vorgemacht' : sbOk === task.sb.length ? 'Alles richtig!' : 'Nicht ganz') : undefined}
+          sub={sbRes && !sbWatched ? `${sbOk} von ${task.sb.length} Schlussbeständen` : undefined}
           primary={sbRes ? { label: 'Fertig', onClick: () => setSbRes(null) } : { label: 'Prüfen', onClick: () => checkSB() }}
-          secondary={sbRes ? [] : [{ label: 'Lösung', onClick: () => checkSB(true) }]}
+          secondary={
+            sbRes
+              ? []
+              : [
+                  { label: 'Zuschauen', onClick: startWatch },
+                  { label: 'Lösung', onClick: () => checkSB('skip') },
+                ]
+          }
         />
       )}
       {phase === 'done' && (

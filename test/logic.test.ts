@@ -8,6 +8,8 @@ import { TASKS, accountOrder, accountsAt, saldoOf, sbSide, stepItem } from '../s
 import type { Row } from '../src/domain/types';
 import { formatAmount, resolveAccount } from '../src/ui/exercises/BookingEditor';
 import { dhbwGrade } from '../src/domain/dhbw';
+import { thinkClosing, thinkOpening, thinkStep } from '../src/domain/think';
+import { PRACTICE_TASKS, TASKS as A4_TASKS, sbSide } from '../src/domain/tkonto';
 import { ASK, CTX, LOOSE, PKD_Q, Q } from '../src/data/wording';
 import raw from '../src/data/trainer.json';
 import { A4T, ITEMS, PKD } from '../src/domain/content';
@@ -191,7 +193,7 @@ describe('Klausuren', () => {
   });
 
   it('perfekte Antworten ergeben volle Punkte und 1,0', () => {
-    for (const id of ['ZK', 'AK1', 'AK2', 'AK3']) {
+    for (const id of ['ZK', 'PK1', 'PK2', 'AK1', 'AK2', 'AK3']) {
       const items = buildExam(id);
       const s = scoreExam(id, items, perfect(items));
       expect(s.pts, id).toBe(s.max);
@@ -225,6 +227,28 @@ describe('Klausuren', () => {
     expect(s.items[a4i].a4!.ff).toBe(1);
     expect(s.items[a4i].pts).toBe(items[a4i].p);
     expect(s.items[j].pts).toBeLessThan(items[j].p);
+  });
+});
+
+describe('Zuschauen (Lösungsweg)', () => {
+  const key = (k: string, side: string, v: number) => `${k}|${side}|${v.toFixed(2)}`;
+  const posts = (th: { k?: string; side?: string; v?: number }[]) => th.filter((x) => x.k).map((x) => key(x.k!, x.side!, x.v!)).sort();
+  it('macht jeden Schritt genau mit den Einträgen der Lösung vor', () => {
+    for (const t of A4_TASKS) {
+      expect(posts(thinkOpening(t)), t.id).toEqual(t.acc.filter((a) => a.s).map((a) => key(a.k, a.s, a.v)).sort());
+      t.steps.forEach((st, i) => {
+        for (const given of [true, false]) {
+          const th = thinkStep(t, i, given, st.q);
+          expect(posts(th), `${t.id}#${i}`).toEqual([...st.S.map(([k, v]) => key(k, 'S', v)), ...st.H.map(([k, v]) => key(k, 'H', v))].sort());
+          for (const x of th) expect(x.t, `${t.id}#${i}`).not.toMatch(/undefined|NaN|[→↑↓]/);
+        }
+      });
+      expect(posts(thinkClosing(t)), t.id).toEqual(t.sb.map((x) => key(x.k, sbSide(x.k), x.v)).sort());
+    }
+  });
+  it('Themen zeigen nur die T-Konten-Übungen, keine Klausuren', () => {
+    expect(PRACTICE_TASKS.length).toBeGreaterThan(0);
+    for (const t of PRACTICE_TASKS) expect(t.t).not.toMatch(/klausur/i);
   });
 });
 

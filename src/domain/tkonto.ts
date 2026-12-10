@@ -32,6 +32,8 @@ export interface A4Task {
 
 export const TASKS: A4Task[] = A4T;
 export const TASK_BY_ID: Record<string, A4Task> = Object.fromEntries(TASKS.map((t) => [t.id, t]));
+/** Reine T-Konten-Uebungen fuer die Themen; Alt- und Probeklausuren gibt es im Reiter Klausuren. */
+export const PRACTICE_TASKS: A4Task[] = TASKS.filter((t) => t.t.startsWith('Übungsaufgabe'));
 
 export const PHASE_NAME: Record<A4Step['ph'] | 'sb', string> = {
   gf: 'Geschäftsfälle',

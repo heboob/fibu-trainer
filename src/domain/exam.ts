@@ -60,6 +60,22 @@ export const EXAM_DEFS: ExamDef[] = [
       { k: 'A4', t: 'T-Konten und Abschluss', p: 29 },
     ],
   },
+  ...(['PK1', 'PK2'] as const).map((id, n) => {
+    const f = PKD[id === 'PK1' ? 'f1' : 'f2'];
+    const pts = (l: { p: number }[]) => l.reduce((a, o) => a + o.p, 0);
+    return {
+      id,
+      t: `Probeklausur ${n + 1}`,
+      d: `Probeklausur ${n + 1} im Original (Werkstoffe ${n === 0 ? 'bestandsorientiert' : 'aufwandsorientiert'}): Grundfälle, Wissensfragen, acht Buchungssätze und die T-Konten-Aufgabe dazu.`,
+      random: false,
+      parts: [
+        { k: 'A1', t: 'Bilanzveränderungen', p: pts(f.A1) },
+        { k: 'A2', t: 'Inventur, Eigenkapitalvergleich, Jahresabschluss', p: pts(f.A2) },
+        { k: 'A3', t: 'Buchungssätze', p: pts(f.A3) },
+        { k: 'A4', t: 'T-Konten und Abschluss', p: 29 },
+      ],
+    };
+  }),
   {
     id: 'AK1',
     t: 'Altklausur Mai 2020',
@@ -209,6 +225,18 @@ export function buildExam(defId: string, r: Rand = Math.random): ExamItem[] {
     // A4: zufaellige T-Konten-Aufgabe
     const t = TASKS[Math.floor(r() * TASKS.length)];
     out.push({ part: 'A4', kind: 'a4', p: 29, q: t.t, task: t.id });
+    return out;
+  }
+
+  // Probeklausuren im Original: A1–A3 aus den Probeklausur-Daten, A4 = zugehoerige T-Konten-Aufgabe
+  if (defId === 'PK1' || defId === 'PK2') {
+    const f = PKD[defId === 'PK1' ? 'f1' : 'f2'];
+    const task = defId === 'PK1' ? 'T6' : 'T7';
+    for (const part of ['A1', 'A2'] as const)
+      for (const o of f[part]) out.push({ part, kind: o.kind, p: o.p, q: o.q, gf: o.gf as GF | undefined, sol: o.sol, a: o.a });
+    // A3: dieselben Geschaeftsfaelle wie in A4 – mit Schrittnummer fuer Folgefehler
+    f.A3.forEach((o, j) => out.push({ part: 'A3', kind: 'bs', p: o.p, q: o.q, ctx: f.ctx3, S: o.S!, H: o.H!, note: o.note, task, step: j }));
+    out.push({ part: 'A4', kind: 'a4', p: 29, q: TASK_BY_ID[task].t, task });
     return out;
   }
 

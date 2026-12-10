@@ -1,5 +1,5 @@
 import raw from '../data/trainer.json';
-import { ASK, CTX, LOOSE, PKD_Q, Q, stepText, tidy } from '../data/wording';
+import { ASK, CTX, LOOSE, PKD_Q, Q, humanNote, stepText, tidy } from '../data/wording';
 import type { A4Task } from './tkonto';
 import type { Account, AccType, ChoiceQ, Item, Level, OpenQ, Row } from './types';
 
@@ -84,7 +84,8 @@ export const A4T: A4Task[] = D.a4t.map((t) => ({
   // Abschlussangaben stehen schon in t.abl – nicht doppelt anzeigen
   gf: tidy(t.gf.replace(/\s*<p><b>Abschlussangaben:<\/b><\/p>[\s\S]*$/, '')),
   abl: t.abl.map(tidy),
-  steps: t.steps.map((st) => ({ ...st, q: stepText(st.q), n: st.n && st.n !== st.q ? tidy(st.n) : undefined })),
+  // Notiz nur behalten, wenn sie etwas Neues sagt (Zahlen) – sonst wiederholt sie nur die Aufgabe
+  steps: t.steps.map((st) => ({ ...st, q: stepText(st.q), n: st.n && st.n !== st.q && /\d\.\d{3}/.test(st.n) ? humanNote(tidy(st.n)) : undefined })),
 }));
 /** Inhalte der Probeklausuren 1 und 2 (A1–A3) */
 export const PKD: Record<string, PkdSet> = Object.fromEntries(

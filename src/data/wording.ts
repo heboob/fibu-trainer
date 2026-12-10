@@ -379,6 +379,19 @@ const PART: Record<string, string> = {
   Gehaltszahlung: 'die Gehaltszahlung',
 };
 
+/** Kurze Notizen aus den Rohdaten ("SB 26.000 < AB 30.000") in Worte fassen. */
+export function humanNote(s: string): string {
+  return s
+    .replace(/SB ([\d.]+) < AB ([\d.]+)/g, 'Schlussbestand $1 € ist kleiner als Anfangsbestand $2 €')
+    .replace(/SB ([\d.]+) > AB ([\d.]+)/g, 'Schlussbestand $1 € ist größer als Anfangsbestand $2 €')
+    .replace(/Buchbestand ([\d.]+) > Inventur ([\d.]+)/g, 'Buchbestand $1 € ist größer als der Inventurbestand $2 €')
+    .replace(/\bErz\./g, 'Erzeugnisse')
+    .replace(/\blfd\./g, 'laufendes')
+    .replace(/\bVSt\b/g, 'Vorsteuer')
+    .replace(/\bUSt\b/g, 'Umsatzsteuer')
+    .replace(/ \/ /g, ' : ');
+}
+
 /** Text eines T-Konten-Schritts lesbar machen. */
 export function stepText(q: string): string {
   if (STEP_TEXT[q]) return STEP_TEXT[q];
