@@ -2556,21 +2556,24 @@ ul.plain li + li {
   padding: 40px 20px 200px;
   text-align: center;
 }
+/* Strahlenkranz um den Pokal: 14 Strahlen, exakt um die Mitte gedreht */
 .done-burst {
   position: relative;
-  width: 120px;
-  height: 120px;
-  margin-bottom: 8px;
+  width: 150px;
+  height: 150px;
+  margin-bottom: 18px;
 }
 .done-burst i {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 12px;
-  height: 22px;
+  width: 10px;
+  height: 20px;
+  /* Mittelpunkt des Strahls auf die Mitte legen (sonst dreht er um seine Ecke) */
+  margin: -10px 0 0 -5px;
   border-radius: 4px;
   background: var(--accent);
-  transform: rotate(calc(var(--i) * 25.7deg)) translateY(-46px);
+  transform: rotate(calc(var(--i) * 25.714deg)) translateY(-62px);
   animation: burst 0.9s cubic-bezier(0.2, 1.4, 0.4, 1) both;
   animation-delay: calc(var(--i) * 18ms);
 }
@@ -2579,7 +2582,8 @@ ul.plain li + li {
 }
 .done-badge {
   position: absolute;
-  inset: 26px;
+  /* 86px Kreis in der Mitte; Strahlen beginnen bei 52px Abstand – keine Ueberlappung */
+  inset: 32px;
   display: grid;
   place-items: center;
   border-radius: 50%;
@@ -2599,7 +2603,7 @@ ul.plain li + li {
 }
 @keyframes burst {
   from {
-    transform: rotate(calc(var(--i) * 25.7deg)) translateY(0) scale(0.2);
+    transform: rotate(calc(var(--i) * 25.714deg)) translateY(-30px) scale(0.2);
     opacity: 0;
   }
 }
@@ -2654,12 +2658,19 @@ ul.plain li + li {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 14px 4px;
+  gap: 5px;
+  padding: 14px 2px;
   color: var(--c);
   font-family: var(--fh);
   font-weight: 600;
-  font-size: 22px;
+  /* passt auch "100 %" in schmale Kacheln, ohne Umbruch */
+  font-size: clamp(17px, 5vw, 22px);
+  white-space: nowrap;
+}
+.tile-v svg {
+  flex: 0 0 auto;
+  width: 1em;
+  height: 1em;
 }
 .streak-up {
   display: flex;
