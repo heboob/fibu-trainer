@@ -1,4 +1,5 @@
 import raw from '../data/trainer.json';
+import { ASK, CTX, LOOSE, PKD_Q, Q, stepText, tidy } from '../data/wording';
 import type { A4Task } from './tkonto';
 import type { Account, AccType, ChoiceQ, Item, Level, OpenQ, Row } from './types';
 
@@ -54,7 +55,18 @@ export const CORE = Object.values(ACC)
   .filter((a) => a.core && a.type !== 'X')
   .map((a) => a.nr);
 
-export const ITEMS: Item[] = D.items;
+/** Lesbare Texte (data/wording.ts) ueber die Rohdaten legen. */
+const byId = Object.fromEntries(D.items.map((i) => [i.id, i]));
+const ctxNew = new Map<string, string>(Object.entries(CTX).flatMap(([id, t]) => (byId[id]?.ctx ? [[byId[id].ctx!, t]] : [])));
+const looseCtx = new Set(LOOSE.map((id) => byId[id]?.ctx).filter(Boolean));
+export const ITEMS: Item[] = D.items.map((i) => ({
+  ...i,
+  q: Q[i.id] ?? tidy(i.q),
+  ctx: i.ctx ? (ctxNew.get(i.ctx) ?? tidy(i.ctx)) : i.ctx,
+  ask: ASK[i.id] ?? (i.ask ? tidy(i.ask) : i.ask),
+  note: i.note ? tidy(i.note) : i.note,
+  loose: i.ctx && looseCtx.has(i.ctx) ? true : undefined,
+}));
 export const LEVELS: Level[] = D.levels;
 export const WQ: ChoiceQ[] = D.wq;
 export const OQ: OpenQ[] = D.oq;
@@ -66,9 +78,27 @@ export const CONF = D.conf;
 export const PAIR = D.pair;
 export const GFEX = D.gfex;
 /** T-Konten-Aufgaben (Klausur A4) */
-export const A4T: A4Task[] = D.a4t;
+export const A4T: A4Task[] = D.a4t.map((t) => ({
+  ...t,
+  ctx: tidy(t.ctx),
+  // Abschlussangaben stehen schon in t.abl – nicht doppelt anzeigen
+  gf: tidy(t.gf.replace(/\s*<p><b>Abschlussangaben:<\/b><\/p>[\s\S]*$/, '')),
+  abl: t.abl.map(tidy),
+  steps: t.steps.map((st) => ({ ...st, q: stepText(st.q), n: st.n && st.n !== st.q ? tidy(st.n) : undefined })),
+}));
 /** Inhalte der Probeklausuren 1 und 2 (A1–A3) */
-export const PKD: Record<string, PkdSet> = D.pkd;
+export const PKD: Record<string, PkdSet> = Object.fromEntries(
+  Object.entries(D.pkd).map(([k, f]) => [
+    k,
+    {
+      ...f,
+      ctx3: tidy(f.ctx3),
+      A1: f.A1.map((o) => ({ ...o, q: tidy(o.q) })),
+      A2: f.A2.map((o) => ({ ...o, q: tidy(o.q) })),
+      A3: f.A3.map((o, j) => ({ ...o, q: PKD_Q[`${k}#${j}`] ?? tidy(o.q), note: o.note ? tidy(o.note) : o.note })),
+    },
+  ]),
+);
 export const CHAPTERS: Record<string, string> = Object.fromEntries(D.chapters);
 
 /** Zusatzaufgaben zu den Grundfaellen gehoeren zu Level 1, Kapitel 4. */

@@ -35,7 +35,7 @@ interface Entry {
 export function shuffleBlocks(list: Exercise[]): Exercise[] {
   const blocks: Exercise[][] = [];
   list.forEach((e, i) => {
-    if (i > 0 && sameCtx(list[i - 1], e)) blocks[blocks.length - 1].push(e);
+    if (i > 0 && sameChain(list[i - 1], e)) blocks[blocks.length - 1].push(e);
     else blocks.push([e]);
   });
   return shuffle(blocks).flat();
@@ -59,6 +59,17 @@ function buildQueue(spec: SessionSpec): Exercise[] {
     list.splice(at, 0, extra);
   }
   return list;
+}
+
+/**
+ * Gehoert die Aufgabe zur selben mehrteiligen Aufgabe wie die davor? Eigenstaendige Aufgaben
+ * mit nur allgemeiner Anweisung (loose) haengen nur ueber Teil a/b/c zusammen.
+ */
+function sameChain(prev: Exercise | undefined, cur: Exercise): boolean {
+  if (!prev || prev.kind !== 'bs' || cur.kind !== 'bs') return false;
+  const key = (e: Extract<Exercise, { kind: 'bs' }>) => (e.item.loose ? 'L:' + e.item.id.replace(/[a-z]$/, '') : e.item.ctx ? 'C:' + e.item.ctx : null);
+  const k = key(cur);
+  return !!k && key(prev) === k;
 }
 
 /** Hat die Aufgabe dieselbe Ausgangslage wie die davor? (mehrteilige Aufgaben) */

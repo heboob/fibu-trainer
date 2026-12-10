@@ -21,6 +21,8 @@ export interface Item {
   ask?: string;
   none?: number;
   rows?: number;
+  /** eigenstaendige Aufgabe trotz gemeinsamer Ausgangslage (darf einzeln gemischt werden) */
+  loose?: boolean;
 }
 
 export interface Level {

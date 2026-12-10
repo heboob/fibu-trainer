@@ -8,6 +8,9 @@ import { TASKS, accountOrder, accountsAt, saldoOf, sbSide, stepItem } from '../s
 import type { Row } from '../src/domain/types';
 import { formatAmount, resolveAccount } from '../src/ui/exercises/BookingEditor';
 import { dhbwGrade } from '../src/domain/dhbw';
+import { ASK, CTX, LOOSE, PKD_Q, Q } from '../src/data/wording';
+import raw from '../src/data/trainer.json';
+import { A4T, ITEMS, PKD } from '../src/domain/content';
 import { a4Solution, afaPlan, buildExam, scoreExam, type Answer, type ExamItem } from '../src/domain/exam';
 import { GF_ITEMS, gfClass } from '../src/domain/grundfall';
 import { ALL_IDS, LESSONS, UNITS } from '../src/engine/course';
@@ -222,6 +225,30 @@ describe('Klausuren', () => {
     expect(s.items[a4i].a4!.ff).toBe(1);
     expect(s.items[a4i].pts).toBe(items[a4i].p);
     expect(s.items[j].pts).toBeLessThan(items[j].p);
+  });
+});
+
+describe('Aufgabentexte', () => {
+  const ids = new Set((raw as { items: { id: string }[] }).items.map((i) => i.id));
+  it('jede Umformulierung gehört zu einer Aufgabe', () => {
+    for (const k of [...Object.keys(Q), ...Object.keys(ASK), ...Object.keys(CTX), ...LOOSE]) expect(ids.has(k), k).toBe(true);
+    for (const k of Object.keys(PKD_Q)) {
+      const [f, j] = k.split('#');
+      expect(PKD[f]?.A3[+j], k).toBeTruthy();
+    }
+  });
+  it('keine Belegkürzel, kein EUR, Euro mit Leerzeichen', () => {
+    const texts = [
+      ...ITEMS.flatMap((i) => [i.q, i.ctx ?? '', i.ask ?? '']),
+      ...A4T.flatMap((t) => [t.ctx, ...t.abl, ...t.steps.map((s) => s.q)]),
+      ...Object.values(PKD).flatMap((f) => f.A3.map((o) => o.q)),
+    ];
+    for (const t of texts) {
+      expect(t, t).not.toMatch(/\blt\.|\bEUR\b|\d€|iHV|\[(ER|AR) \d+\]|SB [\d.]+ [<>]/);
+    }
+  });
+  it('einzelne Lektionsaufgaben beginnen nicht mit alter Nummerierung', () => {
+    for (const i of ITEMS) expect(i.q, i.id).not.toMatch(/^(\d+[.)]|[a-z]\)|\(\d+\))\s/);
   });
 });
 

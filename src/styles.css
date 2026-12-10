@@ -1385,6 +1385,10 @@ button.chip-top:hover {
     overflow-x: auto;
     margin-right: -16px;
     padding-right: 16px;
+    scrollbar-width: none;
+  }
+  .a4-phases::-webkit-scrollbar {
+    display: none;
   }
   .a4-ph {
     flex: 0 0 auto;
@@ -1481,7 +1485,8 @@ button.chip-top:hover {
 /* Angeheftet ueber den Konten: Kopf + was gerade einzutragen ist */
 .a4-pin {
   position: sticky;
-  top: 64px;
+  /* direkt unter der Kopfzeile (12 + 44 + 12 + 2 px Linie) */
+  top: calc(70px + env(safe-area-inset-top));
   z-index: 3;
   margin-bottom: 10px;
   padding-bottom: 8px;
@@ -2004,17 +2009,17 @@ button.chip-top:hover {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* Kopfzeile ueber die volle Breite (deckt breite Inhalte wie die T-Konten ab), Inhalt bleibt mittig */
 .lesson-top {
   position: sticky;
   top: 0;
-  z-index: 2;
+  z-index: 5;
   display: flex;
   align-items: center;
   gap: 12px;
   width: 100%;
-  max-width: 1000px;
-  margin: 0 auto;
-  padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+  margin: 0;
+  padding: calc(12px + env(safe-area-inset-top)) max(16px, calc((100% - 1000px) / 2 + 16px)) 12px;
   background: var(--bg);
 }
 .again {
@@ -3789,11 +3794,8 @@ ul.plain li + li {
   background: var(--bg-2);
   white-space: pre-wrap;
 }
-/* Kopfzeile ueber die volle Breite, Inhalt bleibt mittig */
-.lesson.exam .lesson-top {
-  max-width: none;
-  padding-left: max(16px, calc((100% - 1000px) / 2 + 16px));
-  padding-right: max(16px, calc((100% - 1000px) / 2 + 16px));
+.lesson.exam .lesson-top,
+.lesson.a4 .lesson-top {
   border-bottom: 2px solid var(--line);
 }
 .exam-a4 > * {
