@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as RKE } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as RKE } from 'react';
 import { SIDE, searchAccounts, why } from '../../domain/accounts';
 import { checkBooking, hintLines, type BookingResult, type CheckedRow, type HintLine } from '../../domain/booking';
 import { ACC, CONF, ITEMS, PAIR, nm } from '../../domain/content';
@@ -7,7 +7,7 @@ import type { GenItem } from '../../domain/generate';
 import type { Item, Row, Side } from '../../domain/types';
 import type { Exercise } from '../../engine/exercise';
 import { seeded, shuffle } from '../../engine/random';
-import { CheckList, Footer, Modal, Note, ResultBox, Reveal, SolutionTable, TaskText } from '../common';
+import { CheckList, Footer, Note, ResultBox, Reveal, SolutionTable, TaskText } from '../common';
 import { IconPlus, IconSearch, IconX } from '../icons';
 import type { ExProps } from './types';
 
@@ -73,6 +73,12 @@ export function BookingExercise({ ex, bank, ctxSeen, bankAccounts, onFirst, onFi
   const searchRef = useRef<HTMLInputElement>(null);
   const hintRef = useRef<HTMLDivElement>(null);
   const [focusAmt, setFocusAmt] = useState<string | null>(null);
+  const pickerRef = useRef<HTMLDivElement>(null);
+
+  // Zeile mit aufgeklappter Kontenauswahl oben ins Bild holen – Zeile und Vorschlaege zusammen sichtbar.
+  useEffect(() => {
+    if (picker) pickerRef.current?.parentElement?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [picker]);
 
   useLayoutEffect(() => {
     if (!focusAmt) return;
@@ -113,10 +119,11 @@ export function BookingExercise({ ex, bank, ctxSeen, bankAccounts, onFirst, onFi
     setFocusAmt(`${target.side}${target.i}`);
   };
 
+  /** Kontenauswahl unter der Zeile auf-/zuklappen (nochmal tippen = zu). */
   const openPicker = (side: Side, i: number, q = '') => {
     setActive({ side, i });
     setQuery(q);
-    setPicker({ side, i });
+    setPicker((p) => (p && p.side === side && p.i === i && !q ? false : { side, i }));
   };
 
   const addRow = (side: Side) => {
@@ -200,7 +207,10 @@ export function BookingExercise({ ex, bank, ctxSeen, bankAccounts, onFirst, onFi
     if (e.key === 'Enter' && results[0]) {
       e.preventDefault();
       place(results[0]);
-    } else if (e.key === 'Escape') setQuery('');
+    } else if (e.key === 'Escape') {
+      if (query) setQuery('');
+      else setPicker(false);
+    }
   };
 
   /** Tippen auf einem Kontofeld startet die Suche (Tastatur am PC). */
@@ -212,6 +222,55 @@ export function BookingExercise({ ex, bank, ctxSeen, bankAccounts, onFirst, onFi
       update(side, i, { k: null });
     }
   };
+
+  /** Kontenauswahl direkt unter der Zeile (kein eigenes Fenster). */
+  const pickerPanel = (side: Side, i: number) => (
+    <div className="picker picker-inline" ref={pickerRef} role="group" aria-label={`Konto für ${SIDE[side]}, Zeile ${i + 1}`}>
+      <label className="bank-search">
+        <IconSearch size={18} />
+        <input
+          ref={searchRef}
+          data-own-enter="1"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={onSearchKey}
+          placeholder="Nummer oder Name suchen"
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          enterKeyHint="done"
+          aria-label="Konto suchen"
+          autoFocus={!touch || !!query}
+        />
+        {query && (
+          <button type="button" className="bank-clear" onClick={() => setQuery('')} aria-label="Suche leeren">
+            <IconX size={14} />
+          </button>
+        )}
+      </label>
+      {shown.length > 0 && (
+        <div className="chips">
+          {shown.map((k) => (
+            <button key={k} type="button" className={`chip${used.has(k) ? ' is-used' : ''}`} onClick={() => place(k)}>
+              <b>{k}</b> {ACC[k].name}
+            </button>
+          ))}
+        </div>
+      )}
+      {query.trim() && !results.length && <div className="bank-empty">Kein Konto gefunden.</div>}
+      {!query.trim() && !bank && <div className="bank-empty">Klausur-Modus: Konto über die Suche finden.</div>}
+      <div className="picker-foot">
+        {rows[side][i].k && (
+          <button type="button" className="picker-del" onClick={() => { update(side, i, { k: null }); setPicker(false); }}>
+            Konto entfernen
+          </button>
+        )}
+        <button type="button" className="picker-close" onClick={() => setPicker(false)}>
+          Zuklappen
+        </button>
+      </div>
+    </div>
+  );
 
   const sideBlock = (side: Side) => (
     <div className="bk-side">
@@ -263,6 +322,7 @@ export function BookingExercise({ ex, bank, ctxSeen, bankAccounts, onFirst, onFi
                 <IconX size={16} />
               </button>
             )}
+            {picker && !locked && picker.side === side && picker.i === i && pickerPanel(side, i)}
           </div>
         );
       })}
@@ -300,55 +360,6 @@ export function BookingExercise({ ex, bank, ctxSeen, bankAccounts, onFirst, onFi
           <button type="button" className="bk-none" onClick={() => check(true)}>
             Hier wird (noch) nichts gebucht
           </button>
-        )}
-
-        {picker && !locked && (
-          <Modal onClose={() => setPicker(false)}>
-            <div className="picker">
-              <div className="picker-h">
-                Konto für <b>{SIDE[picker.side]}</b>, Zeile {picker.i + 1}
-              </div>
-              <label className="bank-search">
-                <IconSearch size={18} />
-                <input
-                  ref={searchRef}
-                  data-own-enter="1"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  onKeyDown={onSearchKey}
-                  placeholder="Nummer oder Name, z. B. 2600 oder Vorsteuer"
-                  autoComplete="off"
-                  autoCapitalize="off"
-                  spellCheck={false}
-                  enterKeyHint="done"
-                  aria-label="Konto suchen"
-                  autoFocus={!touch || !!query}
-                />
-                {query && (
-                  <button type="button" className="bank-clear" onClick={() => setQuery('')} aria-label="Suche leeren">
-                    <IconX size={14} />
-                  </button>
-                )}
-              </label>
-              {!query.trim() && bank && <div className="picker-l">Vorschläge</div>}
-              {shown.length > 0 && (
-                <div className="chips">
-                  {shown.map((k) => (
-                    <button key={k} type="button" className={`chip${used.has(k) ? ' is-used' : ''}`} onClick={() => place(k)}>
-                      <b>{k}</b> {ACC[k].name}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {query.trim() && !results.length && <div className="bank-empty">Kein Konto gefunden.</div>}
-              {!query.trim() && !bank && <div className="bank-empty">Klausur-Modus: Konto über die Suche finden.</div>}
-              {rows[picker.side][picker.i].k && (
-                <button type="button" className="picker-del" onClick={() => { update(picker.side, picker.i, { k: null }); setPicker(false); }}>
-                  Konto aus dieser Zeile entfernen
-                </button>
-              )}
-            </div>
-          </Modal>
         )}
 
         {warn && (
