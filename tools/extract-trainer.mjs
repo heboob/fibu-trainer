@@ -68,6 +68,7 @@ const out = {
   conf: value('CONF'),         // typische Verwechslungen
   pair: value('PAIR'),         // Lagerkonto <-> Aufwandskonto
   a4t: value('A4T'),           // T-Konten-Aufgaben (Klausur A4)
+  pkd: value('PKD'),           // Inhalte der Probeklausuren (A1–A3)
 };
 
 /**

@@ -2767,6 +2767,83 @@ ul.plain li + li {
 .bk-row {
   scroll-margin-top: 84px;
 }
+/* Kontofeld: direkt tippen, Vorschlaege klappen darunter als Liste auf (wie im alten Trainer) */
+.bk-accw {
+  position: relative;
+  min-width: 0;
+}
+.bk-acc-in {
+  width: 100%;
+  height: 50px;
+  padding: 0 12px;
+  border: 2px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+  text-overflow: ellipsis;
+}
+.bk-acc-in::placeholder {
+  color: var(--faint);
+}
+.bk-acc-in:focus {
+  outline: 0;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.bk-acc-in.is-set {
+  font-weight: 600;
+}
+.bk-acc-in.is-typed {
+  border-style: dashed;
+}
+.bk-row.m-ok .bk-acc-in {
+  border-color: var(--ok);
+  background: var(--ok-bg);
+}
+.bk-row.m-warn .bk-acc-in {
+  border-color: var(--ok);
+}
+.bk-row.m-bad .bk-acc-in {
+  border-color: var(--bad);
+  background: var(--bad-bg);
+}
+.bk-sug {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: -140px;
+  z-index: 30;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 2px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+.bk-sug > div {
+  padding: 9px 10px;
+  border-radius: 8px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.bk-sug > div b {
+  display: inline-block;
+  min-width: 44px;
+  font-family: var(--fh);
+  font-weight: 600;
+}
+.bk-sug > div.is-on,
+.bk-sug > div:hover {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+@media (max-width: 520px) {
+  .bk-sug {
+    right: -120px;
+  }
+}
 .picker-inline {
   grid-column: 1 / -1;
   margin: 2px 0 6px;

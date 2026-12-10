@@ -61,15 +61,6 @@ export function MoreScreen() {
             ))}
           </div>
         </div>
-        <div className="set">
-          <div>
-            <b>Kontenbank</b>
-            <span>Kontovorschläge bei Buchungssätzen. Aus = wie in der Klausur, Konten selbst suchen.</span>
-          </div>
-          <button type="button" role="switch" aria-checked={s.bank} className={`switch${s.bank ? ' is-on' : ''}`} onClick={() => updateSettings({ bank: !s.bank })}>
-            <span />
-          </button>
-        </div>
       </div>
 
       <h2 className="sec-title">Noch im klassischen Trainer</h2>

@@ -6,6 +6,7 @@ import { eur, parseNum } from '../src/domain/format';
 import { genBooking } from '../src/domain/generate';
 import { TASKS, accountOrder, accountsAt, saldoOf, sbSide, stepItem } from '../src/domain/tkonto';
 import type { Row } from '../src/domain/types';
+import { formatAmount, resolveAccount } from '../src/ui/exercises/BookingEditor';
 import { GF_ITEMS, gfClass } from '../src/domain/grundfall';
 import { ALL_IDS, LESSONS, UNITS } from '../src/engine/course';
 import { fromId } from '../src/engine/exercise';
@@ -122,6 +123,23 @@ describe('Zahlen', () => {
     expect(parseNum('abc')).toBeNaN();
     expect(eur(11662)).toBe('11.662');
     expect(eur(313.74)).toBe('313,74');
+  });
+});
+
+describe('Eingabe Buchungssatz', () => {
+  it('Betrag bekommt Tausenderpunkte beim Tippen', () => {
+    expect(formatAmount('10000')).toBe('10.000');
+    expect(formatAmount('1234567')).toBe('1.234.567');
+    expect(formatAmount('1234,567')).toBe('1.234,56');
+    expect(formatAmount('10.0000')).toBe('100.000');
+    expect(formatAmount('007')).toBe('7');
+    expect(formatAmount(',5')).toBe('0,5');
+  });
+  it('getippter Kontotext wird aufgelöst', () => {
+    expect(resolveAccount('2600')).toBe('2600');
+    expect(resolveAccount('2600 Vorsteuer')).toBe('2600');
+    expect(resolveAccount('Vorsteuer')).toBe('2600');
+    expect(resolveAccount('xyz')).toBeNull();
   });
 });
 
