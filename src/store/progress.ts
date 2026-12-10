@@ -12,11 +12,29 @@ export interface LessonRec {
   t: number;
 }
 
+/** Stand einer T-Konten-Aufgabe (A4). */
+export interface A4State {
+  /** naechster Schritt (= Anzahl gebuchter Schritte) */
+  pos: number;
+  /** Schritte, die beim ersten Versuch richtig waren */
+  ok: number[];
+  /** Schritte, die beim ersten Versuch falsch waren */
+  bad: number[];
+  /** Ergebnis Schlussbestaende: [richtig, Anzahl] */
+  sb?: [number, number];
+  /** zuletzt (Minuten) */
+  t: number;
+}
+
+/** Darstellung der T-Konten: Tabelle wie in der Klausur oder T-Konten wie auf den Folien. */
+export type TView = 'table' | 'tkonto';
+
 export interface Settings {
   /** Kontenbank (Vorschlaege) bei Buchungssaetzen zeigen */
   bank: boolean;
   /** Tagesziel in XP */
   goal: number;
+  tview: TView;
 }
 
 export interface Progress {
@@ -31,8 +49,12 @@ export interface Progress {
   tips: Record<string, 1>;
   best: number;
   settings: Settings;
+  /** T-Konten-Aufgaben: Aufgaben-ID -> Stand */
+  a4: Record<string, A4State>;
   /** alter Trainer schon uebernommen */
   old?: 1;
+  /** T-Konten aus dem alten Trainer schon uebernommen */
+  oldA4?: 1;
 }
 
 const KEY = 'fibu-app-v1';
@@ -50,7 +72,8 @@ export function emptyProgress(): Progress {
     err: {},
     tips: {},
     best: 0,
-    settings: { bank: true, goal: 20 },
+    settings: { bank: true, goal: 20, tview: 'table' },
+    a4: {},
   };
 }
 
@@ -66,12 +89,42 @@ function readStorage(key: string): unknown {
 function load(): Progress {
   const raw = readStorage(KEY) as Partial<Progress> | null;
   const base = emptyProgress();
-  if (!raw || raw.v !== 1) return importOld(base);
-  return {
+  if (!raw || raw.v !== 1) return importOldA4(importOld(base));
+  const p = {
     ...base,
     ...raw,
     settings: { ...base.settings, ...(raw.settings ?? {}) },
+    a4: raw.a4 ?? {},
   } as Progress;
+  // Aeltere Staende: falsch uebernommene T-Konten-Karten entfernen, T-Konten nachtraeglich uebernehmen.
+  if (!p.oldA4) {
+    p.cards = Object.fromEntries(Object.entries(p.cards).filter(([id]) => isTracked(id)));
+    return importOldA4(p);
+  }
+  return p;
+}
+
+/** T-Konten-Stand aus dem alten Trainer: Position, Ergebnisse je Schritt, Schlussbestaende. */
+export function importOldA4(p: Progress): Progress {
+  const old = readStorage(OLD_KEY) as {
+    done?: Record<string, 0 | 1>;
+    a4?: { pos?: Record<string, number>; sbs?: Record<string, [number, number]> };
+  } | null;
+  if (!old?.a4?.pos && !old?.done) return { ...p, oldA4: 1 };
+  const a4 = { ...p.a4 };
+  const t = minuteNow();
+  const ids = new Set([...Object.keys(old.a4?.pos ?? {}), ...Object.keys(old.done ?? {}).filter((k) => k.startsWith('a4:')).map((k) => k.split(':')[1])]);
+  for (const task of ids) {
+    if (a4[task]) continue;
+    const ok: number[] = [];
+    const bad: number[] = [];
+    for (const [k, v] of Object.entries(old.done ?? {})) {
+      const m = /^a4:([^:]+):(\d+)$/.exec(k);
+      if (m && m[1] === task) (v === 1 ? ok : bad).push(+m[2]);
+    }
+    a4[task] = { pos: old.a4?.pos?.[task] ?? 0, ok, bad, sb: old.a4?.sbs?.[task], t };
+  }
+  return { ...p, a4, oldA4: 1 };
 }
 
 /**
@@ -178,6 +231,37 @@ export function completeLesson(lessonId: string | null, accuracy: number, size =
   return gained;
 }
 
+// ---------- T-Konten (A4) ----------
+
+const a4Of = (task: string): A4State => state.a4[task] ?? { pos: 0, ok: [], bad: [], t: minuteNow() };
+
+function setA4(task: string, s: A4State, extra: Partial<Progress> = {}) {
+  commit({ ...state, ...extra, a4: { ...state.a4, [task]: { ...s, t: minuteNow() } } });
+}
+
+/** Erster Versuch eines Schritts ausgewertet. */
+export function a4First(task: string, step: number, ok: boolean, cat?: string) {
+  const s = a4Of(task);
+  if (s.ok.includes(step) || s.bad.includes(step)) return;
+  const err = !ok && cat ? { err: { ...state.err, [cat]: (state.err[cat] ?? 0) + 1 } } : {};
+  setA4(task, { ...s, ok: ok ? [...s.ok, step] : s.ok, bad: ok ? s.bad : [...s.bad, step] }, err);
+}
+
+/** Schritt gebucht – weiter zum naechsten. */
+export function a4Advance(task: string, pos: number) {
+  const s = a4Of(task);
+  if (pos > s.pos) setA4(task, { ...s, pos });
+}
+
+export function a4SetSB(task: string, sb: [number, number]) {
+  setA4(task, { ...a4Of(task), sb });
+}
+
+/** Aufgabe von vorn beginnen. */
+export function a4Reset(task: string) {
+  setA4(task, { pos: 0, ok: [], bad: [], t: minuteNow() });
+}
+
 export function markTipsSeen(unitId: string) {
   if (state.tips[unitId]) return;
   commit({ ...state, tips: { ...state.tips, [unitId]: 1 } });
@@ -221,7 +305,7 @@ export const xpTotal = (p: Progress) => Object.values(p.xp).reduce((a, b) => a +
 /** Faellige Uebungen fuer die Wiederholung, wichtigste zuerst. */
 export function dueIds(p: Progress, today = dayNum()): string[] {
   return Object.entries(p.cards)
-    .filter(([, c]) => isDue(c, today))
+    .filter(([id, c]) => isTracked(id) && isDue(c, today))
     .sort(([, a], [, b]) => a.b - b.b || b.w - a.w || a.d - b.d)
     .map(([id]) => id);
 }
@@ -303,7 +387,14 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
   for (const [d, v] of Object.entries(b.xp)) xp[d] = Math.max(xp[d] ?? 0, v);
   const err: Record<string, number> = { ...a.err };
   for (const [k, v] of Object.entries(b.err)) err[k] = Math.max(err[k] ?? 0, v);
-  const merged: Progress = { ...a, cards, lessons, xp, err, tips: { ...a.tips, ...b.tips } };
+  // T-Konten: der weiter fortgeschrittene Stand gewinnt (bei Gleichstand der neuere).
+  const a4: Record<string, A4State> = { ...a.a4 };
+  for (const [id, s] of Object.entries(b.a4 ?? {})) {
+    const o = a4[id];
+    const rank = (x: A4State) => (x.sb ? 1e6 : 0) + x.pos;
+    if (!o || rank(s) > rank(o) || (rank(s) === rank(o) && s.t > o.t)) a4[id] = s;
+  }
+  const merged: Progress = { ...a, cards, lessons, xp, err, a4, tips: { ...a.tips, ...b.tips } };
   merged.best = Math.max(a.best, b.best, streakOf(merged).days);
   return merged;
 }

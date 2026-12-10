@@ -9,6 +9,7 @@ import { MoreScreen } from './More';
 import { PathScreen, currentLesson } from './Path';
 import { ReviewScreen } from './Review';
 import { StatsScreen } from './Stats';
+import { TKontoScreen } from './TKonto';
 import { TopicsScreen, type PracticeFn } from './Topics';
 
 type Tab = 'learn' | 'topics' | 'review' | 'stats' | 'more';
@@ -25,6 +26,7 @@ export function App() {
   const p = useProgress();
   const [tab, setTab] = useState<Tab>('learn');
   const [session, setSession] = useState<SessionSpec | null>(null);
+  const [a4, setA4] = useState<string | null>(null);
   const streak = streakOf(p);
   const due = dueIds(p).length;
   const today = xpToday(p);
@@ -42,7 +44,7 @@ export function App() {
   const cur = currentLesson(p);
 
   return (
-    <div className={`app${session ? ' has-lesson' : ''}`}>
+    <div className={`app${session || a4 ? ' has-lesson' : ''}`}>
       <nav className="side" aria-label="Hauptnavigation">
         <div className="brand">
           <Logo size={34} />
@@ -80,7 +82,7 @@ export function App() {
 
         <main className="content">
           {tab === 'learn' && <PathScreen onStart={startLesson} />}
-          {tab === 'topics' && <TopicsScreen onPractice={startPractice} />}
+          {tab === 'topics' && <TopicsScreen onPractice={startPractice} onOpenA4={setA4} />}
           {tab === 'review' && <ReviewScreen onStart={startReview} />}
           {tab === 'stats' && <StatsScreen />}
           {tab === 'more' && <MoreScreen />}
@@ -139,6 +141,7 @@ export function App() {
       </nav>
 
       {session && <LessonScreen key={JSON.stringify(session.kind === 'lesson' ? session.lesson.id : session.ids)} spec={session} onClose={() => setSession(null)} />}
+      {a4 && <TKontoScreen key={a4} taskId={a4} onClose={() => setA4(null)} />}
     </div>
   );
 }

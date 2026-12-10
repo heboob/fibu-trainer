@@ -1353,6 +1353,308 @@ button.chip-top:hover {
   -webkit-box-orient: vertical;
 }
 
+/* ---------- T-Konten (Klausur A4) ---------- */
+/* volle Breite (staerker als die Regel .lesson-body:has(.bk) fuer Buchungs-Lektionen) */
+.lesson.a4 .lesson-body.a4-body {
+  max-width: 1400px;
+}
+/* In der schmalen Spalte stehen Soll und Haben untereinander */
+.a4-main .bk {
+  grid-template-columns: 1fr;
+}
+.a4-main .bk-an {
+  padding-top: 0;
+}
+.a4-title {
+  margin: 2px 0 12px;
+  font-family: var(--fh);
+  font-weight: 500;
+  font-size: 26px;
+  line-height: 1.15;
+}
+.a4-phases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+/* Phasen als deckende Kaesten: grau offen, blau dran, gruen fertig */
+.a4-ph {
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: #3a3a3a;
+  font-size: 13px;
+  font-weight: 700;
+}
+.a4-ph.is-cur {
+  background: var(--accent);
+  color: #fff;
+}
+.a4-ph.is-done {
+  background: var(--ok);
+  color: #fff;
+}
+.a4-grid {
+  display: grid;
+  gap: 20px;
+}
+@media (min-width: 1100px) {
+  .a4-grid {
+    grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
+    align-items: start;
+    gap: 28px;
+  }
+  .a4-acc {
+    position: sticky;
+    top: 72px;
+    max-height: calc(100dvh - 72px - 120px);
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+}
+.a4-task p {
+  margin: 6px 0 0;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.a4-sub {
+  margin: 14px 0 4px;
+  color: var(--mut);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.a4-gf ol,
+.a4-abl {
+  margin: 0;
+  padding-left: 22px;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.a4-gf li,
+.a4-abl li {
+  margin-bottom: 4px;
+}
+.a4-step-h {
+  margin-bottom: 10px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-block;
+}
+.a4-step .ex-head {
+  display: none;
+}
+.a4-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+.a4-reset {
+  margin-top: 24px;
+  text-align: center;
+}
+.a4-acc-h {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0 10px;
+  background: var(--bg);
+}
+.a4-acc-h h2 {
+  margin: 0;
+  font-family: var(--fh);
+  font-weight: 500;
+  font-size: 20px;
+}
+
+/* Eintrag in einem Konto: Beschriftung links, Betrag rechts */
+.te {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 26px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  font-size: 14px;
+}
+.te-l {
+  color: var(--mut);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.te-v {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.te.is-ab .te-l {
+  font-weight: 700;
+}
+/* gerade gebucht: deckend blau hinterlegt */
+.te.is-new {
+  background: var(--accent);
+  color: #fff;
+}
+.te.is-new .te-l {
+  color: #dfe6fb;
+}
+.te.is-sb {
+  background: var(--ok);
+  color: #fff;
+}
+.te.is-sb .te-l {
+  color: #e2f3e9;
+}
+.te.is-sum {
+  border-top: 2px solid var(--text);
+  border-radius: 0;
+  margin-top: 2px;
+}
+.te.is-sum .te-v {
+  text-decoration: underline double;
+}
+.te-in {
+  align-items: center;
+  padding: 2px 4px 2px 6px;
+  border: 2px solid var(--accent);
+  background: var(--bg);
+}
+.te-in input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.te-in.m-ok {
+  border-color: var(--ok);
+  background: var(--ok-bg);
+}
+.te-in.m-bad {
+  border-color: var(--bad);
+  background: var(--bad-bg);
+}
+
+/* Tabelle wie in der Klausur: Konto | Soll | Haben */
+.ktab {
+  width: 100%;
+  border-collapse: collapse;
+  border: 2px solid var(--text);
+  font-size: 14px;
+}
+.ktab thead th {
+  padding: 8px 10px;
+  border-bottom: 2px solid var(--text);
+  background: var(--bg-2);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+}
+.ktab thead th:not(:first-child) {
+  width: 32%;
+  border-left: 1px solid var(--text);
+}
+.ktab tbody {
+  border-top: 1px solid var(--text);
+}
+.ktab tbody.has-new {
+  background: var(--accent-soft);
+}
+.ktab-k {
+  padding: 6px 10px;
+  font-weight: 500;
+  text-align: left;
+  vertical-align: top;
+}
+.ktab-k b {
+  font-family: var(--fh);
+  font-weight: 600;
+}
+.ktab td {
+  padding: 2px 4px;
+  border-left: 1px solid var(--text);
+  vertical-align: top;
+}
+@media (max-width: 520px) {
+  .ktab {
+    font-size: 13px;
+  }
+  .ktab thead th:not(:first-child) {
+    width: 30%;
+  }
+  .ktab .te {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
+  }
+}
+
+/* T-Konten wie auf den Folien */
+.tgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+.tk {
+  border-radius: 4px;
+}
+.tk-wide {
+  grid-column: 1 / -1;
+}
+.tk-h {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 2px solid var(--text);
+  background: var(--accent-soft);
+  font-weight: 700;
+}
+.tk-n {
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.tk-n b {
+  font-family: var(--fh);
+}
+.tk.has-new .tk-h {
+  background: var(--accent);
+  color: #fff;
+}
+.tk-b {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 34px;
+}
+.tk-c {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 4px 6px;
+}
+.tk-c + .tk-c {
+  border-left: 2px solid var(--text);
+}
+
 /* Einstellungen */
 .settings {
   padding: 4px 18px;

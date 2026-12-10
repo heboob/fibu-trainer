@@ -1,0 +1,141 @@
+import { ACC, A4T, FULL } from './content';
+import type { Item, Row, Side } from './types';
+
+/** Ein Schritt einer T-Konten-Aufgabe: Geschaeftsfall, Abschlussangabe oder GuV-Abschluss. */
+export interface A4Step {
+  ph: 'gf' | 'ab' | 'guv';
+  l: string;
+  q: string;
+  S: Row[];
+  H: Row[];
+  n?: string;
+}
+
+export interface A4Task {
+  id: string;
+  t: string;
+  /** bestands- oder aufwandsorientiert */
+  m: string;
+  ctx: string;
+  /** Geschaeftsfaelle als HTML-Liste */
+  gf: string;
+  /** Anfangsbestaende: Konto, Seite, Betrag */
+  acc: { k: string; s: Side | ''; v: number }[];
+  steps: A4Step[];
+  /** erwartete Schlussbestaende (SBK) */
+  sb: { k: string; v: number }[];
+  /** Gewinn laut GuV */
+  gew: number;
+  /** Abschlussangaben */
+  abl: string[];
+}
+
+export const TASKS: A4Task[] = A4T;
+export const TASK_BY_ID: Record<string, A4Task> = Object.fromEntries(TASKS.map((t) => [t.id, t]));
+
+export const PHASE_NAME: Record<A4Step['ph'] | 'sb', string> = {
+  gf: 'Geschäftsfälle',
+  ab: 'Abschlussangaben',
+  guv: 'GuV',
+  sb: 'Schlussbestände',
+};
+
+/** Ein Eintrag in einem T-Konto. step -1 = Anfangsbestand (EBK). */
+export interface TEntry {
+  label: string;
+  v: number;
+  step: number;
+}
+
+export interface TAccount {
+  k: string;
+  S: TEntry[];
+  H: TEntry[];
+}
+
+/** Langer Kontoname wie im Kontenrahmen. */
+export const accName = (k: string) => FULL[k] ?? ACC[k]?.name ?? k;
+
+/** Beschriftung eines Eintrags: Nummer des Geschaeftsfalls und Gegenkonto. */
+export function entryLabel(st: A4Step, side: Side): string {
+  const other = side === 'S' ? st.H : st.S;
+  const counter = other.length === 1 ? (other[0][0] === '8020' ? 'GuV' : other[0][0] === '8010' ? 'SBK' : other[0][0]) : other.some((r) => r[0] === '8020') ? 'GuV' : 'div.';
+  if (st.ph === 'gf') {
+    const nr = st.l.replace('Geschäftsfall ', '');
+    return `${nr} ${counter}`;
+  }
+  return counter;
+}
+
+/** Kontenstand nach den ersten `upto` Schritten. */
+export function accountsAt(t: A4Task, upto: number): Record<string, TAccount> {
+  const A: Record<string, TAccount> = {};
+  const get = (k: string) => (A[k] ??= { k, S: [], H: [] });
+  for (const a of t.acc) {
+    const acc = get(a.k);
+    if (a.s) acc[a.s].push({ label: 'AB', v: a.v, step: -1 });
+  }
+  get('8020');
+  t.steps.slice(0, upto).forEach((st, i) => {
+    for (const [k, v] of st.S) get(k).S.push({ label: entryLabel(st, 'S'), v, step: i });
+    for (const [k, v] of st.H) get(k).H.push({ label: entryLabel(st, 'H'), v, step: i });
+  });
+  return A;
+}
+
+/** Reihenfolge der Konten: wie in der Aufgabe, neue Konten vor der GuV, SBK nicht als eigenes Konto. */
+export function accountOrder(t: A4Task): string[] {
+  const o = t.acc.map((a) => a.k).filter((k) => k !== '8010');
+  for (const st of t.steps)
+    for (const [k] of [...st.S, ...st.H])
+      if (k !== '8010' && !o.includes(k)) {
+        const g = o.indexOf('8020');
+        o.splice(g < 0 ? o.length : g, 0, k);
+      }
+  if (!o.includes('8020')) o.push('8020');
+  return o;
+}
+
+export const sum = (e: TEntry[]) => e.reduce((s, x) => s + x.v, 0);
+
+/** Saldo eines Kontos: Seite, auf der er zum Ausgleich steht, und Betrag. */
+export function saldoOf(a: TAccount): { side: Side; v: number } {
+  const s = sum(a.S);
+  const h = sum(a.H);
+  return s >= h ? { side: 'H', v: s - h } : { side: 'S', v: h - s };
+}
+
+/** Auf welcher Seite steht der Schlussbestand? Aktivkonto: Haben, Passivkonto: Soll. */
+export const sbSide = (k: string): Side => (ACC[k]?.type === 'A' ? 'H' : 'S');
+
+/** Schritt als Buchungssatz-Aufgabe fuer die Eingabe. */
+export function stepItem(t: A4Task, i: number): Item {
+  const st = t.steps[i];
+  return {
+    id: `a4:${t.id}:${i}`,
+    ch: 'A4',
+    src: t.t,
+    q: st.q,
+    ctx: st.ph === 'gf' ? undefined : 'Abschlussangaben:\n' + t.abl.map((x) => '• ' + x).join('\n'),
+    ask: st.ph === 'guv' ? 'Mehrere Konten auf einer Seite? Über „+ Zeile“ ergänzen.' : undefined,
+    S: st.S,
+    H: st.H,
+    note: st.n && st.n !== st.q ? st.n : undefined,
+    lv: 0,
+    rows: 2,
+  };
+}
+
+/** Alle Konten, die in der Aufgabe vorkommen (fuer die Kontenauswahl). */
+export function taskAccounts(t: A4Task): string[] {
+  const s = new Set(t.acc.map((a) => a.k));
+  for (const st of t.steps) for (const [k] of [...st.S, ...st.H]) s.add(k);
+  s.add('8020');
+  s.add('8010');
+  return [...s];
+}
+
+/** Phasen mit Schritt-Indizes. */
+export function phases(t: A4Task): { ph: A4Step['ph']; idx: number[] }[] {
+  return (['gf', 'ab', 'guv'] as const).map((ph) => ({ ph, idx: t.steps.map((s, i) => (s.ph === ph ? i : -1)).filter((i) => i >= 0) }));
+}

@@ -4,6 +4,7 @@ import { Buchungssatz, checkBooking, hintLines } from '../src/domain/booking';
 import { ACC, BYID, ITEMS, LEVELS } from '../src/domain/content';
 import { eur, parseNum } from '../src/domain/format';
 import { genBooking } from '../src/domain/generate';
+import { TASKS, accountOrder, accountsAt, saldoOf, sbSide, stepItem } from '../src/domain/tkonto';
 import { GF_ITEMS, gfClass } from '../src/domain/grundfall';
 import { ALL_IDS, LESSONS, UNITS } from '../src/engine/course';
 import { fromId } from '../src/engine/exercise';
@@ -71,6 +72,42 @@ describe('Themen-Uebersicht', () => {
     expect(pick).not.toContain(ids[0]); // was sicher sitzt, zuletzt
     // Reihenfolge wie im Skript
     expect([...pick].sort((a, b) => ids.indexOf(a) - ids.indexOf(b))).toEqual(pick);
+  });
+});
+
+describe('T-Konten (A4)', () => {
+  it('jeder Schritt ist ausgeglichen und nutzt bekannte Konten', () => {
+    const bad: string[] = [];
+    for (const t of TASKS)
+      t.steps.forEach((st, i) => {
+        for (const [k] of [...st.S, ...st.H]) if (!ACC[k]) bad.push(`${t.id}/${i}: Konto ${k}`);
+        if (!new Buchungssatz(st.S, st.H).istAusgeglichen()) bad.push(`${t.id}/${i}: Soll ≠ Haben`);
+      });
+    expect(bad).toEqual([]);
+  });
+
+  it('nach allen Buchungen ergeben die Salden genau die Schlussbestände', () => {
+    for (const t of TASKS) {
+      const A = accountsAt(t, t.steps.length);
+      for (const { k, v } of t.sb) {
+        const s = saldoOf(A[k]);
+        expect(s.v, `${t.id} ${k}`).toBeCloseTo(v, 2);
+        expect(s.side, `${t.id} ${k} Seite`).toBe(sbSide(k));
+      }
+      // Erfolgskonten sind abgeschlossen (Saldo 0)
+      for (const a of Object.values(A))
+        if (['W', 'E'].includes(ACC[a.k]?.type ?? '')) expect(saldoOf(a).v, `${t.id} ${a.k} offen`).toBeCloseTo(0, 2);
+      // GuV ist ausgeglichen (Gewinn aufs Eigenkapital gebucht)
+      expect(saldoOf(A['8020']).v, `${t.id} GuV`).toBeCloseTo(0, 2);
+    }
+  });
+
+  it('Schritte lassen sich als Buchungssatz prüfen', () => {
+    const t = TASKS[0];
+    const it0 = stepItem(t, 0);
+    expect(checkBooking(it0, it0.S, it0.H).ok).toBe(true);
+    expect(accountOrder(t)).toContain('8020');
+    expect(accountOrder(t)).not.toContain('8010');
   });
 });
 

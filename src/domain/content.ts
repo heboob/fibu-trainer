@@ -1,4 +1,5 @@
 import raw from '../data/trainer.json';
+import type { A4Task } from './tkonto';
 import type { Account, AccType, ChoiceQ, Item, Level, OpenQ, Row } from './types';
 
 interface TrainerData {
@@ -16,6 +17,7 @@ interface TrainerData {
   gfex: Record<string, [Row, Row, string]>;
   conf: Record<string, [string, string]>;
   pair: Record<string, string>;
+  a4t: A4Task[];
 }
 
 const D = raw as unknown as TrainerData;
@@ -41,6 +43,8 @@ export const FULL = D.full;
 export const CONF = D.conf;
 export const PAIR = D.pair;
 export const GFEX = D.gfex;
+/** T-Konten-Aufgaben (Klausur A4) */
+export const A4T: A4Task[] = D.a4t;
 export const CHAPTERS: Record<string, string> = Object.fromEntries(D.chapters);
 
 /** Zusatzaufgaben zu den Grundfaellen gehoeren zu Level 1, Kapitel 4. */

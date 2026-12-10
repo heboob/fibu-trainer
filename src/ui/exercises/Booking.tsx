@@ -20,8 +20,11 @@ type Mark = 'ok' | 'warn' | 'bad';
 
 const isGen = (it: Item | GenItem): it is GenItem => 'gen' in it && it.gen === true;
 
-/** Konten der Loesung + passende Ablenker (typische Verwechslungen zuerst). */
-function bankFor(item: Item): string[] {
+/**
+ * Konten der Loesung + passende Ablenker (typische Verwechslungen zuerst).
+ * pool = Konten, aus denen Ablenker kommen sollen (z. B. alle Konten einer T-Konten-Aufgabe).
+ */
+function bankFor(item: Item, pool?: string[]): string[] {
   const sol = [...new Set([...item.S, ...item.H].map((r) => r[0]))];
   const cand: string[] = [];
   for (const k of sol) {
@@ -29,6 +32,12 @@ function bankFor(item: Item): string[] {
     if (PAIR[k]) cand.push(PAIR[k]);
     const rev = Object.entries(PAIR).find(([, b]) => b === k);
     if (rev) cand.push(rev[0]);
+  }
+  if (pool) {
+    cand.push(...shuffle(pool, seeded(item.id + 'pool')));
+    const distract = [...new Set(cand)].filter((k) => ACC[k] && !sol.includes(k) && (!['8010', '8020'].includes(k) || sol.some((s) => ACC[s].type === 'X')));
+    const total = Math.min(10, Math.max(6, sol.length + 4));
+    return shuffle([...sol, ...distract.slice(0, Math.max(0, total - sol.length))], seeded(item.id));
   }
   const freq = new Map<string, number>();
   for (const it of ITEMS) if (it.lv === item.lv) for (const [k] of [...it.S, ...it.H]) freq.set(k, (freq.get(k) ?? 0) + 1);
@@ -46,7 +55,7 @@ function emptyRows(n: number): Rows {
   return { S: mk(), H: mk() };
 }
 
-export function BookingExercise({ ex, bank, ctxSeen, onFirst, onFinal, onNext }: ExProps<Extract<Exercise, { kind: 'bs' }>>) {
+export function BookingExercise({ ex, bank, ctxSeen, bankAccounts, onFirst, onFinal, onNext }: ExProps<Extract<Exercise, { kind: 'bs' }>>) {
   const item = ex.item;
   const gen = isGen(item);
   const nRows = item.rows ?? (gen ? (item.ust ? 2 : 1) : 2);
@@ -71,7 +80,7 @@ export function BookingExercise({ ex, bank, ctxSeen, onFirst, onFinal, onNext }:
     setFocusAmt(null);
   }, [focusAmt]);
 
-  const chips = useMemo(() => bankFor(item), [item]);
+  const chips = useMemo(() => bankFor(item, bankAccounts), [item, bankAccounts]);
   const results = useMemo(() => searchAccounts(query, 8), [query]);
   const used = new Set([...rows.S, ...rows.H].map((s) => s.k).filter(Boolean) as string[]);
   const locked = !!final;

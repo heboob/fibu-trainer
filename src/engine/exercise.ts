@@ -50,8 +50,11 @@ export function fromId(id: string): Exercise | null {
   return item ? { kind: 'bs', id, item } : null;
 }
 
-/** Wird diese Uebung in der Wiederholung gespeichert? (Zufallsaufgaben nicht.) */
-export const isTracked = (id: string) => !id.startsWith('g:') && !id.startsWith('gfb');
+/**
+ * Wird diese Uebung als Karteikarte gespeichert? Nein bei Zufallsaufgaben (g:, gfb, gfx:)
+ * und T-Konten-Schritten (a4:) – die haben ihren eigenen Stand.
+ */
+export const isTracked = (id: string) => !/^(g:|gfb|gfx:|a4:)/.test(id);
 
 export function makeGenBooking(ust: boolean): Exercise {
   const item = genBooking(ust);

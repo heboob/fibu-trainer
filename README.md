@@ -18,7 +18,9 @@ Läuft auf Handy, Tablet und PC und lässt sich als App installieren (PWA, auch 
 
 Übungsarten: Auswahlfragen, Rechenaufgaben, offene Klausurfragen mit Musterlösung und Selbsteinschätzung, Buchungssätze mit Kontenauswahl. Bei Buchungssätzen gibt es nach dem ersten Fehlversuch Tipps Zeile für Zeile (z. B. „Vorsteuer und Umsatzsteuer verwechselt“, „Das ist der Bruttobetrag“), danach die Musterlösung.
 
-T-Konten, Rechnen, Abgrenzungs-Generator und Probeklausuren gibt es vorerst im klassischen Trainer (`klassisch.html`).
+**T-Konten und Abschluss (Klausur A4):** 7 Aufgaben (Übungen, Altklausuren 2020/21, Probeklausuren). Anfangsbestände stehen in den Konten, jeder Geschäftsfall, jede Abschlussangabe und der GuV-Abschluss wird als Buchungssatz gebucht und erscheint sofort in den Konten. Zum Schluss werden die Schlussbestände (SBK) direkt in die Konten eingetragen. Die Konten lassen sich umschalten: **Tabelle** (Konto | Soll | Haben wie in der Klausur) oder **T-Konten** wie auf den Folien. Der Stand jeder Aufgabe wird gespeichert.
+
+Rechnen, Abgrenzungs-Generator und Probeklausuren gibt es vorerst im klassischen Trainer (`klassisch.html`).
 
 ## Lernsystem
 

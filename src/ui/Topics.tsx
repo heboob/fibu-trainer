@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { UNIT_BY_ID } from '../engine/course';
 import { fromId } from '../engine/exercise';
 import { TOPIC_BY_ID, TOPIC_GROUPS, TOPIC_IDS, labelOf, type Topic } from '../engine/topics';
-import { SOLID_BOX, pickPractice, statsOf, statusOf, useProgress, type Stats } from '../store/progress';
+import { TASKS } from '../domain/tkonto';
+import { SOLID_BOX, pickPractice, statsOf, statusOf, useProgress, type A4State, type Stats } from '../store/progress';
 import { Btn, Modal } from './common';
 import { IconBook, IconChevron, IconExternal } from './icons';
 import { TipsView } from './Tips';
@@ -37,12 +38,18 @@ function Counts({ s }: { s: Stats }) {
 }
 
 const CLASSIC = [
-  ['A4 · T-Konten und Abschluss', 'Buchen auf T-Konten, Salden, SBK und GuV'],
   ['Rechnen und Abgrenzung', 'Abschreibung, Skonto, USt, EK-Vergleich, Abgrenzung mit immer neuen Zahlen'],
   ['Probeklausuren', 'Probe- und Altklausuren mit Zeit, Punkten und Note'],
 ] as const;
 
-export function TopicsScreen({ onPractice }: { onPractice: PracticeFn }) {
+/** Stand einer T-Konten-Aufgabe als Balken-Statistik. */
+function a4Stats(st: A4State | undefined, n: number): Stats {
+  const ok = st?.ok.length ?? 0;
+  const bad = st?.bad.length ?? 0;
+  return { ok, bad, open: Math.max(0, n - ok - bad), solid: 0, total: n };
+}
+
+export function TopicsScreen({ onPractice, onOpenA4 }: { onPractice: PracticeFn; onOpenA4: (taskId: string) => void }) {
   const p = useProgress();
   const [open, setOpen] = useState<string | null>(null);
   const all = useMemo(() => statsOf(p, TOPIC_IDS), [p]);
@@ -97,6 +104,43 @@ export function TopicsScreen({ onPractice }: { onPractice: PracticeFn }) {
           </div>
         </section>
       ))}
+
+      <section>
+        <h2 className="sec-title">A4 · T-Konten und Abschluss</h2>
+        <div className="topic-list">
+          {TASKS.map((t) => {
+            const st = p.a4[t.id];
+            const s = a4Stats(st, t.steps.length);
+            return (
+              <button key={t.id} type="button" className="topic" onClick={() => onOpenA4(t.id)}>
+                <span className="topic-h">
+                  <span className="topic-t">{t.t}</span>
+                  <span className="topic-n">{st?.sb ? 'fertig' : st?.pos ? `${st.pos}/${t.steps.length}` : ''}</span>
+                  <IconChevron size={20} className="topic-chev" />
+                </span>
+                <StackBar s={s} />
+                {st?.pos ? (
+                  <div className="counts">
+                    <span className="cnt cnt-ok">{s.ok} richtig</span>
+                    {s.bad > 0 && <span className="cnt cnt-bad">{s.bad} falsch</span>}
+                    {st.sb ? (
+                      <span className={`cnt ${st.sb[0] === st.sb[1] ? 'cnt-ok' : 'cnt-bad'}`}>
+                        SBK {st.sb[0]}/{st.sb[1]}
+                      </span>
+                    ) : (
+                      <span className="cnt cnt-open">{t.steps.length - st.pos} offen</span>
+                    )}
+                  </div>
+                ) : (
+                  <div className="counts">
+                    <span className="cnt cnt-open">Noch nicht angefangen · {t.steps.length} Buchungen</span>
+                  </div>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       <section>
         <h2 className="sec-title">Noch im klassischen Trainer</h2>

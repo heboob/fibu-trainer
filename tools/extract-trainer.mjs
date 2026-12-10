@@ -67,6 +67,7 @@ const out = {
   gfex: value('GFEX'),         // Beispiel je Grundfall
   conf: value('CONF'),         // typische Verwechslungen
   pair: value('PAIR'),         // Lagerkonto <-> Aufwandskonto
+  a4t: value('A4T'),           // T-Konten-Aufgaben (Klausur A4)
 };
 
 /**
