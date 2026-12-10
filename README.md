@@ -22,7 +22,8 @@ T-Konten, Rechnen, Abgrenzungs-Generator und Probeklausuren gibt es vorerst im k
 
 ## Lernsystem
 
-- **Lernpfad**: Lektionen werden nacheinander freigeschaltet, jede Einheit hat Tipps.
+- **Lernpfad**: empfohlene Reihenfolge, jede Lektion ist trotzdem jederzeit startbar. Jede Einheit hat Tipps.
+- **Themen**: Übersicht nach Klausuraufbau (Grundlagen, A1 Grundfälle, A2 Wissen, A3 Buchungssätze Level 1–10). Je Thema ein Balken richtig / falsch / offen, dazu alle Aufgaben als Liste. Frei üben: gemischt, nur Fehler, nur neue oder eine einzelne Aufgabe.
 - **Keine Herzen**: Fehler kosten nichts. Falsche Aufgaben kommen am Ende der Lektion nochmal und landen in der Wiederholung.
 - **Wiederholung** nach dem Karteikasten-Prinzip: richtig → Fach weiter (1, 3, 7, 16, 35, 90 Tage), falsch → sofort wieder dran.
 - **XP und Serie**: 10 XP pro Lektion, 15 fehlerfrei. Tagesziel 10–50 XP.

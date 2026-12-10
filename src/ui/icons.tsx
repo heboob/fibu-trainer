@@ -45,6 +45,15 @@ export const IconPath = (p: P) => (
   </Svg>
 );
 
+export const IconGrid = (p: P) => (
+  <Svg {...p}>
+    <rect x="4" y="4" width="7" height="7" rx="2" />
+    <rect x="13" y="4" width="7" height="7" rx="2" />
+    <rect x="4" y="13" width="7" height="7" rx="2" />
+    <rect x="13" y="13" width="7" height="7" rx="2" />
+  </Svg>
+);
+
 export const IconRepeat = (p: P) => (
   <Svg {...p}>
     <path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.7" />

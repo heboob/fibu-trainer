@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { LESSONS, UNITS, type Lesson, type Unit } from '../engine/course';
 import { useProgress, type Progress } from '../store/progress';
 import { Btn, Modal } from './common';
-import { IconBook, IconCheck, IconLock, IconStar, IconTrophy } from './icons';
+import { IconBook, IconCheck, IconStar, IconTrophy } from './icons';
 import { TipsView } from './Tips';
 
-type NodeState = 'done' | 'current' | 'locked' | 'open';
+/** next = noch nicht dran, aber frei startbar (keine Schloesser) */
+type NodeState = 'done' | 'current' | 'next';
 
 /** Erste nicht abgeschlossene Lektion = aktuelle Station. */
 export function currentLesson(p: Progress): Lesson | null {
@@ -15,7 +16,7 @@ export function currentLesson(p: Progress): Lesson | null {
 function stateOf(l: Lesson, p: Progress, cur: Lesson | null): NodeState {
   if (p.lessons[l.id]) return 'done';
   if (cur && l.id === cur.id) return 'current';
-  return 'locked';
+  return 'next';
 }
 
 // Zickzack wie ein Pfad: Versatz in px je Position.
@@ -80,10 +81,10 @@ export function PathScreen({ onStart }: { onStart: (l: Lesson) => void }) {
                       type="button"
                       className={`node node-${st}`}
                       onClick={() => setSel(open ? null : l.id)}
-                      aria-label={`Lektion ${i + 1}${st === 'done' ? ', abgeschlossen' : st === 'locked' ? ', gesperrt' : ', aktuell'}`}
+                      aria-label={`Lektion ${i + 1}${st === 'done' ? ', abgeschlossen' : st === 'next' ? '' : ', aktuell'}`}
                       aria-expanded={open}
                     >
-                      {st === 'done' ? <IconCheck size={32} /> : st === 'locked' ? <IconLock size={28} /> : <IconStar size={34} />}
+                      {st === 'done' ? <IconCheck size={32} /> : <IconStar size={st === 'next' ? 30 : 34} />}
                     </button>
                     {open && (
                       <div className={`pop pop-${st}`} role="dialog" aria-label={`Lektion ${i + 1}`}>
@@ -92,18 +93,9 @@ export function PathScreen({ onStart }: { onStart: (l: Lesson) => void }) {
                           Lektion {i + 1} von {u.lessons.length} · {l.pool.length + (l.extra ? 1 : 0)} Aufgaben
                           {rec ? ` · beste Runde ${Math.round(rec.acc * 100)} %` : ''}
                         </div>
-                        {st === 'locked' ? (
-                          <>
-                            <p className="pop-x">Noch gesperrt – mach erst die Lektionen davor. Du kannst trotzdem schon üben.</p>
-                            <Btn variant="ghost" block onClick={() => onStart(l)}>
-                              Trotzdem starten
-                            </Btn>
-                          </>
-                        ) : (
-                          <Btn variant={st === 'done' ? 'ghost' : 'inverse'} block onClick={() => onStart(l)}>
-                            {st === 'done' ? 'Nochmal üben  +10 XP' : 'Start  +10 XP'}
-                          </Btn>
-                        )}
+                        <Btn variant={st === 'current' ? 'inverse' : st === 'done' ? 'ghost' : 'primary'} block onClick={() => onStart(l)}>
+                          {st === 'done' ? 'Nochmal üben  +10 XP' : 'Start  +10 XP'}
+                        </Btn>
                       </div>
                     )}
                   </div>

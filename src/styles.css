@@ -290,7 +290,7 @@ button.chip-top:hover {
   inset: auto 0 0 0;
   z-index: 10;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   height: calc(var(--tabs-h) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--bg);
@@ -613,12 +613,12 @@ button.chip-top:hover {
   pointer-events: none;
   animation: pulse 2.4s ease-in-out infinite;
 }
-.node-locked {
+.node-next {
   background: var(--node-off);
   color: var(--faint);
   box-shadow: 0 7px 0 var(--node-off-edge);
 }
-.node-locked:active {
+.node-next:active {
   box-shadow: 0 0 0 var(--node-off-edge);
 }
 @keyframes pulse {
@@ -693,12 +693,12 @@ button.chip-top:hover {
   border-left: 2px solid var(--line-strong);
   top: -9px;
 }
-.pop-locked {
+.pop-next {
   background: var(--surface);
   color: var(--text);
   border: 2px solid var(--line-strong);
 }
-.pop-locked::before {
+.pop-next::before {
   border-top: 2px solid var(--line-strong);
   border-left: 2px solid var(--line-strong);
   top: -9px;
@@ -1073,6 +1073,280 @@ button.chip-top:hover {
 }
 .errs b {
   color: var(--bad);
+}
+
+/* ---------- Themen ---------- */
+/* Balken in drei Farben: gruen richtig, rot falsch, grau (Hintergrund) offen */
+.stack {
+  display: flex;
+  height: 12px;
+  margin-top: 10px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.stack-big {
+  height: 16px;
+  border-radius: 8px;
+}
+.stack-ok {
+  background: var(--ok);
+  transition: width 0.4s;
+}
+.stack-bad {
+  background: var(--bad);
+  transition: width 0.4s;
+}
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.cnt {
+  padding: 2px 9px;
+  border-radius: 8px;
+  border: 1.5px solid;
+  font-size: 13px;
+  font-weight: 600;
+}
+.cnt-ok {
+  border-color: color-mix(in srgb, var(--ok) 50%, transparent);
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+.cnt-bad {
+  border-color: color-mix(in srgb, var(--bad) 45%, transparent);
+  background: var(--bad-bg);
+  color: var(--bad-text);
+}
+.cnt-open {
+  border-color: var(--line-strong);
+  background: var(--bg-2);
+  color: var(--mut);
+}
+.overall-h {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.overall-n {
+  flex: 0 0 auto;
+  font-family: var(--fh);
+  font-weight: 500;
+  font-size: 40px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.overall-l {
+  display: flex;
+  flex-direction: column;
+  font-weight: 600;
+}
+.overall-l small {
+  color: var(--mut);
+  font-size: 13px;
+  font-weight: 500;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 10px;
+  color: var(--mut);
+  font-size: 13px;
+}
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.lg-box {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+.lg-ok {
+  background: var(--ok);
+}
+.lg-bad {
+  background: var(--bad);
+}
+.lg-open {
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+}
+.topic-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.topic {
+  display: block;
+  width: 100%;
+  padding: 14px 16px 15px;
+  border: 2px solid var(--line);
+  border-radius: var(--r);
+  background: var(--bg);
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  box-shadow: 0 4px 0 var(--line);
+  transition: transform 0.08s, box-shadow 0.08s, background 0.12s;
+}
+.topic:hover {
+  background: var(--bg-2);
+}
+.topic:active {
+  transform: translateY(4px);
+  box-shadow: none;
+}
+.topic-h {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.topic-t {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--fh);
+  font-weight: 500;
+  font-size: 17px;
+  line-height: 1.25;
+}
+.topic-n {
+  flex: 0 0 auto;
+  color: var(--mut);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.topic-chev {
+  flex: 0 0 auto;
+  color: var(--faint);
+}
+.topic-sub {
+  display: block;
+  margin-top: 4px;
+  color: var(--mut);
+  font-size: 14px;
+}
+.topic-ext {
+  border-style: dashed;
+  box-shadow: none;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 10px -6px;
+  padding: 6px 10px 6px 4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.back:hover {
+  background: var(--accent-soft);
+}
+.back-ico {
+  transform: rotate(180deg);
+}
+.topic-title {
+  font-size: 28px;
+  line-height: 1.1;
+}
+.solid {
+  margin: 8px 0 0;
+}
+.practice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+.practice .btn:first-child {
+  flex: 1 1 100%;
+}
+.practice .btn:not(:first-child) {
+  flex: 1 1 auto;
+}
+@media (min-width: 640px) {
+  .practice .btn:first-child {
+    flex: 0 0 auto;
+    min-width: 140px;
+  }
+}
+.tasks-hint {
+  margin: -4px 0 12px;
+}
+.tasks-sec + .tasks-sec {
+  margin-top: 18px;
+}
+.tasks-h {
+  margin: 0 0 8px;
+  color: var(--mut);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* Jede Aufgabe ein Kasten: gruen richtig, rot falsch, grau offen */
+.task {
+  --c: var(--line-strong);
+  --bgc: var(--bg);
+  --tc: var(--mut);
+  display: block;
+  width: 100%;
+  padding: 10px 14px 12px;
+  border: 2px solid var(--c);
+  border-radius: 12px;
+  background: var(--bgc);
+  text-align: left;
+  transition: transform 0.08s, filter 0.12s;
+}
+.task:hover {
+  filter: brightness(0.98);
+}
+.task:active {
+  transform: scale(0.99);
+}
+.task-ok {
+  --c: color-mix(in srgb, var(--ok) 55%, transparent);
+  --bgc: var(--ok-bg);
+  --tc: var(--ok-text);
+}
+.task-bad {
+  --c: color-mix(in srgb, var(--bad) 50%, transparent);
+  --bgc: var(--bad-bg);
+  --tc: var(--bad-text);
+}
+.task-open {
+  --bgc: var(--bg-2);
+}
+.task-st {
+  display: block;
+  color: var(--tc);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.task-t {
+  display: -webkit-box;
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.45;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 
 /* Einstellungen */

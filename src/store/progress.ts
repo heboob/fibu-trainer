@@ -157,10 +157,13 @@ export function recordAnswer(id: string, correct: boolean, cat?: string) {
   commit(next);
 }
 
-/** Lektion (oder Wiederholung) abgeschlossen. Gibt die verdienten XP zurueck. */
-export function completeLesson(lessonId: string | null, accuracy: number): number {
+/**
+ * Lektion, Wiederholung oder freie Uebung abgeschlossen. Gibt die verdienten XP zurueck.
+ * Kurze Runden (unter 5 Aufgaben) geben 2 XP je Aufgabe statt der vollen 10.
+ */
+export function completeLesson(lessonId: string | null, accuracy: number, size = 10): number {
   const s = state;
-  const gained = XP_LESSON + (accuracy >= 0.999 ? XP_PERFECT : 0);
+  const gained = size < 5 ? 2 * Math.max(1, size) : XP_LESSON + (accuracy >= 0.999 ? XP_PERFECT : 0);
   const day = String(dayNum());
   const next: Progress = { ...s, xp: { ...s.xp, [day]: (s.xp[day] ?? 0) + gained } };
   if (lessonId) {
@@ -221,6 +224,57 @@ export function dueIds(p: Progress, today = dayNum()): string[] {
     .filter(([, c]) => isDue(c, today))
     .sort(([, a], [, b]) => a.b - b.b || b.w - a.w || a.d - b.d)
     .map(([id]) => id);
+}
+
+// ---------- Uebersicht: was kann ich? ----------
+
+/** ok = letzte Antwort richtig, bad = letzte Antwort falsch, open = noch nie bearbeitet. */
+export type Status = 'ok' | 'bad' | 'open';
+
+export function statusOf(p: Progress, id: string): Status {
+  const c = p.cards[id];
+  if (!c || c.n === 0) return 'open';
+  return c.b > 0 ? 'ok' : 'bad';
+}
+
+/** Sitzt sicher = mindestens dreimal hintereinander richtig (Fach 3+). */
+export const SOLID_BOX = 3;
+
+export interface Stats {
+  ok: number;
+  bad: number;
+  open: number;
+  solid: number;
+  total: number;
+}
+
+export function statsOf(p: Progress, ids: string[]): Stats {
+  const s: Stats = { ok: 0, bad: 0, open: 0, solid: 0, total: ids.length };
+  for (const id of ids) {
+    const st = statusOf(p, id);
+    s[st]++;
+    if ((p.cards[id]?.b ?? 0) >= SOLID_BOX) s.solid++;
+  }
+  return s;
+}
+
+/**
+ * Aufgaben fuer freies Ueben aus einem Thema: Fehler zuerst, dann Neues,
+ * dann was am wenigsten sicher sitzt. Reihenfolge danach wie im Skript.
+ */
+export function pickPractice(p: Progress, ids: string[], n = 10, r: () => number = Math.random): string[] {
+  const score = (id: string) => {
+    const c = p.cards[id];
+    const st = statusOf(p, id);
+    if (st === 'bad') return 4 + Math.min(c!.w, 4);
+    if (st === 'open') return 3;
+    return 2 / (1 + c!.b);
+  };
+  const picked = ids
+    .map((id, i) => ({ id, i, s: score(id) + r() * 1.5 }))
+    .sort((a, b) => b.s - a.s)
+    .slice(0, n);
+  return picked.sort((a, b) => a.i - b.i).map((x) => x.id);
 }
 
 /** Uebungen, die zuletzt falsch waren. */

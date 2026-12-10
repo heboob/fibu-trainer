@@ -7,7 +7,8 @@ import { genBooking } from '../src/domain/generate';
 import { GF_ITEMS, gfClass } from '../src/domain/grundfall';
 import { ALL_IDS, LESSONS, UNITS } from '../src/engine/course';
 import { fromId } from '../src/engine/exercise';
-import { emptyProgress, mergeProgress, streakOf } from '../src/store/progress';
+import { TOPICS, TOPIC_IDS } from '../src/engine/topics';
+import { emptyProgress, mergeProgress, pickPractice, statsOf, statusOf, streakOf } from '../src/store/progress';
 import { review } from '../src/store/srs';
 import { FrameCollector, decodeProgress, encodeProgress, toFrames } from '../src/store/transfer';
 
@@ -41,6 +42,35 @@ describe('Daten', () => {
   it('Grundfaelle werden erkannt', () => {
     expect(GF_ITEMS.length).toBeGreaterThan(15);
     expect(gfClass(BYID['F58-1'])).toBe('AT');
+  });
+});
+
+describe('Themen-Uebersicht', () => {
+  it('enthaelt genau die Aufgaben des Kurses, jede einmal', () => {
+    expect([...TOPIC_IDS].sort()).toEqual([...ALL_IDS].sort());
+    for (const t of TOPICS) {
+      expect(t.sections.flatMap((s) => s.ids), t.id).toEqual(t.ids);
+      for (const id of t.ids) expect(fromId(id), id).not.toBeNull();
+    }
+  });
+
+  it('richtig / falsch / offen und Uebungsauswahl', () => {
+    const p = emptyProgress();
+    const ids = TOPICS.find((t) => t.id === 'level3')!.ids;
+    p.cards[ids[0]] = { b: 3, d: 0, t: 1, n: 3, w: 0 }; // sitzt
+    p.cards[ids[1]] = { b: 1, d: 0, t: 1, n: 1, w: 0 }; // richtig
+    p.cards[ids[2]] = { b: 0, d: 0, t: 1, n: 2, w: 2 }; // falsch
+    expect(statusOf(p, ids[1])).toBe('ok');
+    expect(statusOf(p, ids[2])).toBe('bad');
+    expect(statusOf(p, ids[3])).toBe('open');
+    const s = statsOf(p, ids);
+    expect([s.ok, s.bad, s.open, s.solid]).toEqual([2, 1, ids.length - 3, 1]);
+    const pick = pickPractice(p, ids, 5, () => 0);
+    expect(pick).toHaveLength(5);
+    expect(pick).toContain(ids[2]); // Fehler kommen immer mit
+    expect(pick).not.toContain(ids[0]); // was sicher sitzt, zuletzt
+    // Reihenfolge wie im Skript
+    expect([...pick].sort((a, b) => ids.indexOf(a) - ids.indexOf(b))).toEqual(pick);
   });
 });
 

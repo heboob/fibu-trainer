@@ -3,17 +3,19 @@ import type { Lesson } from '../engine/course';
 import { UNIT_BY_ID } from '../engine/course';
 import { dueIds, streakOf, useProgress, xpToday } from '../store/progress';
 import { Btn, ProgressBar } from './common';
-import { IconBolt, IconChart, IconFlame, IconMore, IconPath, IconRepeat, Logo } from './icons';
+import { IconBolt, IconChart, IconFlame, IconGrid, IconMore, IconPath, IconRepeat, Logo } from './icons';
 import { LessonScreen, type SessionSpec } from './Lesson';
 import { MoreScreen } from './More';
 import { PathScreen, currentLesson } from './Path';
 import { ReviewScreen } from './Review';
 import { StatsScreen } from './Stats';
+import { TopicsScreen, type PracticeFn } from './Topics';
 
-type Tab = 'learn' | 'review' | 'stats' | 'more';
+type Tab = 'learn' | 'topics' | 'review' | 'stats' | 'more';
 
 const TABS: { id: Tab; label: string; Icon: typeof IconPath }[] = [
   { id: 'learn', label: 'Lernen', Icon: IconPath },
+  { id: 'topics', label: 'Themen', Icon: IconGrid },
   { id: 'review', label: 'Wiederholen', Icon: IconRepeat },
   { id: 'stats', label: 'Statistik', Icon: IconChart },
   { id: 'more', label: 'Mehr', Icon: IconMore },
@@ -30,6 +32,7 @@ export function App() {
 
   const startLesson = (l: Lesson) => setSession({ kind: 'lesson', lesson: l });
   const startReview = (ids: string[], title: string) => setSession({ kind: 'review', ids, title });
+  const startPractice: PracticeFn = (ids, title, extra) => setSession({ kind: 'practice', ids, title, extra });
 
   const go = (t: Tab) => {
     setTab(t);
@@ -77,6 +80,7 @@ export function App() {
 
         <main className="content">
           {tab === 'learn' && <PathScreen onStart={startLesson} />}
+          {tab === 'topics' && <TopicsScreen onPractice={startPractice} />}
           {tab === 'review' && <ReviewScreen onStart={startReview} />}
           {tab === 'stats' && <StatsScreen />}
           {tab === 'more' && <MoreScreen />}

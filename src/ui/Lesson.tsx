@@ -14,7 +14,13 @@ import { TipsView } from './Tips';
 
 export type SessionSpec =
   | { kind: 'lesson'; lesson: Lesson }
-  | { kind: 'review'; ids: string[]; title: string };
+  | { kind: 'review'; ids: string[]; title: string }
+  /** Freies Ueben aus der Themen-Uebersicht */
+  | { kind: 'practice'; ids: string[]; title: string; extra?: Lesson['extra'] };
+
+function extraFor(extra: Lesson['extra']): Exercise | null {
+  return extra === 'gen0' ? makeGenBooking(false) : extra === 'gen1' ? makeGenBooking(true) : extra === 'gfb' ? makeGfb() : null;
+}
 
 interface Entry {
   key: string;
@@ -24,11 +30,17 @@ interface Entry {
 
 function buildQueue(spec: SessionSpec): Exercise[] {
   if (spec.kind === 'review') return spec.ids.map(fromId).filter((x): x is Exercise => !!x);
+  if (spec.kind === 'practice') {
+    const list = spec.ids.map(fromId).filter((x): x is Exercise => !!x);
+    const extra = list.length >= 5 ? extraFor(spec.extra) : null;
+    if (extra) list.splice(1 + Math.floor(Math.random() * (list.length - 1)), 0, extra);
+    return list;
+  }
   const L = spec.lesson;
   let list = L.pool.map(fromId).filter((x): x is Exercise => !!x);
   if (L.shuffle) list = shuffle(list);
   else list = [...list.filter((e) => e.kind !== 'open'), ...list.filter((e) => e.kind === 'open')];
-  const extra = L.extra === 'gen0' ? makeGenBooking(false) : L.extra === 'gen1' ? makeGenBooking(true) : L.extra === 'gfb' ? makeGfb() : null;
+  const extra = extraFor(L.extra);
   if (extra) {
     const at = 1 + Math.floor(Math.random() * Math.max(1, list.length - 1));
     list.splice(at, 0, extra);
@@ -84,7 +96,8 @@ export function LessonScreen({ spec, onClose }: { spec: SessionSpec; onClose: ()
   // Zurueck-Taste (Android) schliesst die Lektion nicht sofort.
   // Solange die Lektion offen ist, scrollt die Seite dahinter nicht mit.
   useEffect(() => {
-    history.pushState({ lesson: true }, '');
+    // nur einmal in den Verlauf (React startet Effekte im Entwicklungsmodus doppelt)
+    if (!history.state?.lesson) history.pushState({ lesson: true }, '');
     const onPop = () => {
       history.pushState({ lesson: true }, '');
       setConfirmClose(true);
@@ -133,7 +146,7 @@ export function LessonScreen({ spec, onClose }: { spec: SessionSpec; onClose: ()
     }
     const answers = [...first.current.values()];
     const acc = answers.length ? answers.filter(Boolean).length / answers.length : 1;
-    const xp = completeLesson(spec.kind === 'lesson' ? spec.lesson.id : null, acc);
+    const xp = completeLesson(spec.kind === 'lesson' ? spec.lesson.id : null, acc, answers.length);
     const after = streakOf(getProgress());
     setResult({ xp, acc, ms: Date.now() - started.current, streak: after.days, extended: !streakBefore.current.today && after.today });
     setPhase('done');
@@ -225,7 +238,8 @@ function DoneScreen({
   const mins = Math.floor(result.ms / 60000);
   const secs = Math.floor((result.ms % 60000) / 1000);
   const pct = Math.round(result.acc * 100);
-  const title = spec.kind === 'review' ? 'Wiederholung geschafft!' : pct === 100 ? 'Perfekte Lektion!' : 'Lektion geschafft!';
+  const title =
+    spec.kind === 'review' ? 'Wiederholung geschafft!' : spec.kind === 'practice' ? 'Übung geschafft!' : pct === 100 ? 'Perfekte Lektion!' : 'Lektion geschafft!';
   return (
     <div className="lesson done">
       <main className="done-body">
@@ -239,6 +253,7 @@ function DoneScreen({
         </div>
         <h1 className="done-title">{title}</h1>
         {spec.kind === 'lesson' && <p className="done-sub">{UNIT_BY_ID[spec.lesson.unitId].title} · Lektion {spec.lesson.idx + 1}</p>}
+        {spec.kind === 'practice' && <p className="done-sub">{spec.title}</p>}
         <div className="tiles">
           <div className="tile tile-xp">
             <div className="tile-h">XP</div>
