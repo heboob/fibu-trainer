@@ -55,12 +55,16 @@ export interface ExamResult {
 /** Darstellung der T-Konten: Tabelle wie in der Klausur oder T-Konten wie auf den Folien. */
 export type TView = 'table' | 'tkonto';
 
+/** Hell, dunkel oder wie im Geraet eingestellt. */
+export type Theme = 'system' | 'light' | 'dark';
+
 export interface Settings {
   /** Kontenbank (Vorschlaege) bei Buchungssaetzen zeigen */
   bank: boolean;
   /** Tagesziel in XP */
   goal: number;
   tview: TView;
+  theme: Theme;
 }
 
 export interface Progress {
@@ -102,7 +106,7 @@ export function emptyProgress(): Progress {
     err: {},
     tips: {},
     best: 0,
-    settings: { bank: true, goal: 20, tview: 'table' },
+    settings: { bank: true, goal: 20, tview: 'table', theme: 'system' },
     a4: {},
     exams: [],
   };

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Lesson } from '../engine/course';
 import { UNIT_BY_ID } from '../engine/course';
 import { dueIds, streakOf, useProgress, xpToday } from '../store/progress';
@@ -11,6 +11,7 @@ import { PathScreen, currentLesson } from './Path';
 import { ReviewScreen } from './Review';
 import { StatsScreen } from './Stats';
 import { TKontoScreen } from './TKonto';
+import { applyTheme } from './theme';
 import { TopicsScreen, type PracticeFn } from './Topics';
 
 type Tab = 'learn' | 'topics' | 'exams' | 'review' | 'stats' | 'more';
@@ -46,6 +47,8 @@ export function App() {
   };
 
   const cur = currentLesson(p);
+  const theme = p.settings.theme ?? 'system';
+  useEffect(() => applyTheme(theme), [theme]);
 
   return (
     <div className={`app${session || a4 || exam ? ' has-lesson' : ''}`}>

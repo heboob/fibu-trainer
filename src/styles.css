@@ -1,5 +1,6 @@
 /* FiBu-Trainer – Mix aus Kladde (Farben, Schrift, ruhige Flaechen)
-   und Lernspiel (Pfad, 3D-Knoepfe, farbige Rueckmeldung). Nur hell. */
+   und Lernspiel (Pfad, 3D-Knoepfe, farbige Rueckmeldung).
+   Hell und dunkel: Farben nur ueber Variablen; data-theme auf <html> = light | dark | system. */
 
 @font-face {
   font-family: 'Nohemi';
@@ -62,6 +63,99 @@
   --fb: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --r: 16px;
   --tabs-h: 64px;
+
+  /* Text auf grauen Chips, weisse "Papier"-Flaechen in farbigen Kaesten */
+  --chip-text: #3a3a3a;
+  --paper: #ffffff;
+  /* Linien der Klausur-Tabelle */
+  --rule: #111111;
+}
+
+/* ---------- Dunkel (angelehnt an den Duolingo-Dunkelmodus: Blaugruen, kraeftige Akzente, dunkler Text auf Farbflaechen) ---------- */
+/* gleiche Werte zweimal: fest gewaehlt oder "wie Geraet" bei dunklem System */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #131f24;
+  --bg-2: #1a282e;
+  --surface: #202f36;
+  --surface-2: #37464f;
+  --line: #37464f;
+  --line-strong: #4a5b64;
+  --text: #f1f7fb;
+  --mut: #a3b4bc;
+  --faint: #52656d;
+
+  --accent: #1cb0f6;
+  --accent-edge: #1899d6;
+  --accent-soft: #183746;
+  --accent-text: #1cb0f6;
+  --on-accent: #131f24;
+
+  --ok: #58cc02;
+  --ok-edge: #58a700;
+  --ok-bg: #1d3315;
+  --ok-text: #79d634;
+  --bad: #ff4b4b;
+  --bad-edge: #ea2b2b;
+  --bad-bg: #3a1d22;
+  --bad-text: #ff7878;
+  --warn: #ffc800;
+  --warn-edge: #e5a400;
+  --warn-bg: #352e12;
+  --warn-text: #ffd43b;
+
+  --flame: #ff9600;
+  --gold: #ffc800;
+  --node-off: #37464f;
+  --node-off-edge: #2a3840;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+
+  --chip-text: #dce6ec;
+  --paper: #202f36;
+  --rule: #52656d;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='system'] {
+    color-scheme: dark;
+    --bg: #131f24;
+    --bg-2: #1a282e;
+    --surface: #202f36;
+    --surface-2: #37464f;
+    --line: #37464f;
+    --line-strong: #4a5b64;
+    --text: #f1f7fb;
+    --mut: #a3b4bc;
+    --faint: #52656d;
+
+    --accent: #1cb0f6;
+    --accent-edge: #1899d6;
+    --accent-soft: #183746;
+    --accent-text: #1cb0f6;
+    --on-accent: #131f24;
+
+    --ok: #58cc02;
+    --ok-edge: #58a700;
+    --ok-bg: #1d3315;
+    --ok-text: #79d634;
+    --bad: #ff4b4b;
+    --bad-edge: #ea2b2b;
+    --bad-bg: #3a1d22;
+    --bad-text: #ff7878;
+    --warn: #ffc800;
+    --warn-edge: #e5a400;
+    --warn-bg: #352e12;
+    --warn-text: #ffd43b;
+
+    --flame: #ff9600;
+    --gold: #ffc800;
+    --node-off: #37464f;
+    --node-off-edge: #2a3840;
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+
+    --chip-text: #dce6ec;
+    --paper: #202f36;
+    --rule: #52656d;
+  }
 }
 
 /* ---------- Grundlagen ---------- */
@@ -333,7 +427,7 @@ button.chip-top:hover {
   padding: 0 5px;
   border-radius: 10px;
   background: var(--bad);
-  color: #fff;
+  color: var(--on-accent);
   font-style: normal;
   font-size: 11px;
   font-weight: 700;
@@ -510,7 +604,7 @@ button.chip-top:hover {
 .unit-head.is-cur {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   box-shadow: 0 4px 0 var(--accent-edge);
 }
 .unit-txt {
@@ -559,7 +653,7 @@ button.chip-top:hover {
 .unit-head.is-cur .unit-tips {
   border-color: rgba(255, 255, 255, 0.35);
   background: rgba(255, 255, 255, 0.14);
-  color: #fff;
+  color: var(--on-accent);
   box-shadow: 0 3px 0 rgba(0, 0, 0, 0.18);
 }
 .unit-tips:active {
@@ -591,7 +685,7 @@ button.chip-top:hover {
   border: 0;
   border-radius: 50%;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   box-shadow: 0 7px 0 var(--accent-edge);
   transition: transform 0.08s, box-shadow 0.08s;
 }
@@ -669,7 +763,7 @@ button.chip-top:hover {
   padding: 16px;
   border-radius: var(--r);
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   box-shadow: var(--shadow);
   animation: pop 0.18s ease-out;
 }
@@ -737,7 +831,7 @@ button.chip-top:hover {
 }
 .unit-end.is-done {
   background: var(--gold);
-  color: #fff;
+  color: var(--on-accent);
   box-shadow: 0 6px 0 color-mix(in srgb, var(--gold) 70%, #000);
 }
 .path-end {
@@ -1112,15 +1206,15 @@ button.chip-top:hover {
 }
 .cnt-ok {
   background: var(--ok);
-  color: #fff;
+  color: var(--on-accent);
 }
 .cnt-bad {
   background: var(--bad);
-  color: #fff;
+  color: var(--on-accent);
 }
 .cnt-open {
   background: var(--surface-2);
-  color: #3a3a3a;
+  color: var(--chip-text);
 }
 .overall-h {
   display: flex;
@@ -1332,7 +1426,7 @@ button.chip-top:hover {
   padding: 2px 8px;
   border-radius: 6px;
   background: var(--c);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.03em;
@@ -1340,7 +1434,7 @@ button.chip-top:hover {
 }
 .task-open .task-st {
   background: var(--surface-2);
-  color: #3a3a3a;
+  color: var(--chip-text);
 }
 .task-t {
   display: -webkit-box;
@@ -1402,17 +1496,17 @@ button.chip-top:hover {
   padding: 4px 10px;
   border-radius: 8px;
   background: var(--surface-2);
-  color: #3a3a3a;
+  color: var(--chip-text);
   font-size: 13px;
   font-weight: 700;
 }
 .a4-ph.is-cur {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .a4-ph.is-done {
   background: var(--ok);
-  color: #fff;
+  color: var(--on-accent);
 }
 .a4-grid {
   display: grid;
@@ -1465,7 +1559,7 @@ button.chip-top:hover {
   padding: 6px 12px;
   border-radius: 10px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 13px;
   font-weight: 700;
   display: inline-block;
@@ -1521,7 +1615,7 @@ button.chip-top:hover {
   padding: 1px 8px;
   border-radius: 6px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 11.5px;
   font-weight: 700;
 }
@@ -1577,13 +1671,13 @@ button.chip-top:hover {
   padding: 5px 10px;
   border-radius: 10px;
   background: var(--surface-2);
-  color: #3a3a3a;
+  color: var(--chip-text);
   font-size: 13px;
   font-weight: 700;
 }
 .a4-mode.is-given {
   background: var(--ok);
-  color: #fff;
+  color: var(--on-accent);
 }
 .a4-how {
   display: flex;
@@ -1679,20 +1773,22 @@ button.chip-top:hover {
 /* gerade gebucht: deckend blau hinterlegt */
 .te.is-new {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .te.is-new .te-l {
-  color: #dfe6fb;
+  color: var(--on-accent);
+  opacity: 0.75;
 }
 .te.is-sb {
   background: var(--ok);
-  color: #fff;
+  color: var(--on-accent);
 }
 .te.is-sb .te-l {
-  color: #e2f3e9;
+  color: var(--on-accent);
+  opacity: 0.75;
 }
 .te.is-sum {
-  border-top: 2px solid var(--text);
+  border-top: 2px solid var(--rule);
   border-radius: 0;
   margin-top: 2px;
 }
@@ -1729,29 +1825,29 @@ button.chip-top:hover {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
-  border: 2px solid var(--text);
+  border: 2px solid var(--rule);
   font-size: 14px;
 }
 .ktab thead th {
   padding: 8px 10px;
-  border-bottom: 2px solid var(--text);
+  border-bottom: 2px solid var(--rule);
   background: var(--bg-2);
   font-size: 13px;
   font-weight: 700;
   text-align: left;
 }
 .ktab thead th + th {
-  border-left: 1px solid var(--text);
+  border-left: 1px solid var(--rule);
 }
 .ktab tbody {
-  border-top: 2px solid var(--text);
+  border-top: 2px solid var(--rule);
 }
 .ktab tbody.has-new td {
   background: var(--accent-soft);
 }
 .ktab-acc th {
   padding: 6px 10px;
-  border-bottom: 1px solid var(--text);
+  border-bottom: 1px solid var(--rule);
   background: var(--bg-2);
   font-weight: 500;
   text-align: left;
@@ -1764,14 +1860,14 @@ button.chip-top:hover {
 }
 .ktab tbody.has-new .ktab-acc th {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .ktab td {
   padding: 2px 4px;
   vertical-align: top;
 }
 .ktab td + td {
-  border-left: 1px solid var(--text);
+  border-left: 1px solid var(--rule);
 }
 /* Anfangsbestaende zum Uebertragen (Konto | Soll | Haben) */
 .ktab-eb {
@@ -1790,7 +1886,7 @@ button.chip-top:hover {
 }
 .ktab-eb .ktab-v {
   padding: 6px 10px;
-  border-left: 1px solid var(--text);
+  border-left: 1px solid var(--rule);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -1847,7 +1943,7 @@ button.chip-top:hover {
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
-  border-bottom: 2px solid var(--text);
+  border-bottom: 2px solid var(--rule);
   background: var(--accent-soft);
   font-weight: 700;
 }
@@ -1863,7 +1959,7 @@ button.chip-top:hover {
 }
 .tk.has-new .tk-h {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .tk-b {
   display: grid;
@@ -1877,7 +1973,7 @@ button.chip-top:hover {
   padding: 4px 4px 6px;
 }
 .tk-c + .tk-c {
-  border-left: 2px solid var(--text);
+  border-left: 2px solid var(--rule);
 }
 
 /* Einstellungen */
@@ -2401,7 +2497,7 @@ summary.task-l::after {
   line-height: 1.6;
 }
 .rbox .note {
-  background: #fff;
+  background: var(--paper);
 }
 .rbox > .lbl {
   margin-top: 14px;
@@ -2471,7 +2567,7 @@ ul.plain li + li {
   padding: 2px 8px 2px 6px;
   border-radius: 6px;
   background: var(--c);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 12.5px;
   font-weight: 700;
 }
@@ -2481,7 +2577,7 @@ ul.plain li + li {
 .pill {
   padding: 1px 9px;
   border-radius: 99px;
-  background: #fff;
+  background: var(--paper);
   border: 1px solid var(--line-strong);
   color: var(--mut);
   font-size: 12px;
@@ -3198,7 +3294,7 @@ ul.plain li + li {
   place-items: center;
   border-radius: 50%;
   background: var(--gold);
-  color: #fff;
+  color: var(--on-accent);
   box-shadow: 0 5px 0 color-mix(in srgb, var(--gold) 70%, #000);
   animation: badge 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both;
 }
@@ -3258,7 +3354,7 @@ ul.plain li + li {
 .tile-h {
   padding: 4px;
   background: var(--c);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -3634,7 +3730,7 @@ ul.plain li + li {
 .afa-tab th[scope='row'] {
   width: 56px;
   padding: 6px 8px;
-  border-right: 1px solid var(--text);
+  border-right: 1px solid var(--rule);
   background: var(--bg-2);
   text-align: center;
 }
@@ -3845,7 +3941,7 @@ ul.plain li + li {
   padding: 4px 10px;
   border-radius: 8px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 13px;
   font-weight: 700;
 }
@@ -3902,7 +3998,7 @@ ul.plain li + li {
 }
 .th-post .th-l {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .th-check {
   border-color: var(--ok);
@@ -3910,7 +4006,7 @@ ul.plain li + li {
 }
 .th-check .th-l {
   background: var(--ok);
-  color: #fff;
+  color: var(--on-accent);
 }
 .th-tip {
   border-color: var(--warn);
@@ -3918,7 +4014,7 @@ ul.plain li + li {
 }
 .th-tip .th-l {
   background: var(--warn);
-  color: #fff;
+  color: var(--on-accent);
 }
 .th.is-new {
   animation: th-in 0.35s ease-out;
@@ -3970,7 +4066,7 @@ ul.plain li + li {
   0% {
     transform: scale(0.85);
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
   }
   100% {
     transform: scale(1);

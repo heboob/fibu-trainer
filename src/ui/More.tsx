@@ -1,9 +1,15 @@
 import { Suspense, lazy, useState } from 'react';
-import { resetProgress, updateSettings, useProgress } from '../store/progress';
+import { resetProgress, updateSettings, useProgress, type Theme } from '../store/progress';
 import { Btn, Modal } from './common';
 import { IconChevron, IconExternal, IconPhone, IconQr } from './icons';
 import { isIos, isStandalone, promptInstall, useCanInstall } from './install';
 import { GOALS } from './Stats';
+
+const THEMES: [Theme, string][] = [
+  ['light', 'Hell'],
+  ['dark', 'Dunkel'],
+  ['system', 'Wie Gerät'],
+];
 
 // QR-Erzeugung und -Erkennung erst laden, wenn sie gebraucht werden.
 const Transfer = lazy(() => import('./Transfer').then((m) => ({ default: m.Transfer })));
@@ -50,6 +56,19 @@ export function MoreScreen() {
       <div className="card settings">
         <div className="set">
           <div>
+            <b>Darstellung</b>
+            <span>Hell, dunkel oder wie am Gerät eingestellt</span>
+          </div>
+          <div className="seg" role="radiogroup" aria-label="Darstellung">
+            {THEMES.map(([v, l]) => (
+              <button key={v} type="button" role="radio" aria-checked={(s.theme ?? 'system') === v} className={(s.theme ?? 'system') === v ? 'is-on' : ''} onClick={() => updateSettings({ theme: v })}>
+                {l}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="set">
+          <div>
             <b>Tagesziel</b>
             <span>XP pro Tag</span>
           </div>
@@ -66,8 +85,8 @@ export function MoreScreen() {
       <h2 className="sec-title">Noch im klassischen Trainer</h2>
       <a className="card card-link" href="./klassisch.html">
         <span className="hero-txt">
-          <span className="hero-l"><b>T-Konten, Rechnen, Probeklausuren</b></span>
-          <span className="hero-s">Diese Teile kommen als Nächstes in die neue App. Bis dahin gibt es sie im alten Trainer.</span>
+          <span className="hero-l"><b>Rechnen und Abgrenzung</b></span>
+          <span className="hero-s">Abschreibung, Skonto, Umsatzsteuer und Abgrenzung mit immer neuen Zahlen gibt es noch im alten Trainer.</span>
         </span>
         <IconExternal className="muted" />
       </a>
