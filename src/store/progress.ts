@@ -24,6 +24,10 @@ export interface A4State {
   sb?: [number, number];
   /** zuletzt (Minuten) */
   t: number;
+  /** Mischung dieses Durchlaufs: welche Buchungssaetze vorgegeben sind */
+  g?: number;
+  /** Anfangsbestaende selbst eingetragen */
+  eb?: 1;
 }
 
 /** Darstellung der T-Konten: Tabelle wie in der Klausur oder T-Konten wie auf den Folien. */
@@ -257,9 +261,23 @@ export function a4SetSB(task: string, sb: [number, number]) {
   setA4(task, { ...a4Of(task), sb });
 }
 
-/** Aufgabe von vorn beginnen. */
+const newSeed = () => 1 + Math.floor(Math.random() * 1_000_000);
+
+/** Aufgabe zum ersten Mal geoeffnet: Mischung fuer diesen Durchlauf festlegen. */
+export function a4Init(task: string) {
+  const s = state.a4[task];
+  if (s?.g) return;
+  setA4(task, { ...(s ?? { pos: 0, ok: [], bad: [], t: minuteNow() }), g: s ? 1 : newSeed() });
+}
+
+/** Anfangsbestaende sind eingetragen. */
+export function a4SetEB(task: string) {
+  setA4(task, { ...a4Of(task), eb: 1 });
+}
+
+/** Aufgabe von vorn beginnen – mit neuer Mischung. */
 export function a4Reset(task: string) {
-  setA4(task, { pos: 0, ok: [], bad: [], t: minuteNow() });
+  setA4(task, { pos: 0, ok: [], bad: [], t: minuteNow(), g: newSeed() });
 }
 
 export function markTipsSeen(unitId: string) {

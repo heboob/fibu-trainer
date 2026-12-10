@@ -199,7 +199,7 @@ export function checkBooking(item: Item, uS: Row[], uH: Row[], none = false): Bo
     else if (ks === cs && kh === ch) {
       msg = 'Konten richtig, aber die Beträge stimmen nicht.';
       cat = sol.some((k) => ['2600', '4800'].includes(k)) ? 'Beträge falsch (netto/brutto/Steuer)' : 'Beträge falsch';
-    } else if ((has('2400') && inSol('4400')) || (has('4400') && inSol('2400'))) {
+    } else if ((has('2400') && !inSol('2400') && inSol('4400') && !has('4400')) || (has('4400') && !inSol('4400') && inSol('2400') && !has('2400'))) {
       msg = 'Forderung und Verbindlichkeit verwechselt. Wenn wir kaufen, entsteht eine Verbindlichkeit – wenn wir verkaufen, eine Forderung.';
       cat = 'Forderung/Verbindlichkeit verwechselt';
     } else if ((has('2600') && inSol('4800') && !has('4800')) || (has('4800') && inSol('2600') && !has('2600'))) {

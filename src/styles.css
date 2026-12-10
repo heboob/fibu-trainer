@@ -1378,6 +1378,21 @@ button.chip-top:hover {
   gap: 6px;
   margin-bottom: 16px;
 }
+/* am Handy: Phasen in einer Zeile zum Wischen, Titel kleiner */
+@media (max-width: 699px) {
+  .a4-phases {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-right: -16px;
+    padding-right: 16px;
+  }
+  .a4-ph {
+    flex: 0 0 auto;
+  }
+  .a4-title {
+    font-size: 22px;
+  }
+}
 /* Phasen als deckende Kaesten: grau offen, blau dran, gruen fertig */
 .a4-ph {
   padding: 4px 10px;
@@ -1398,6 +1413,10 @@ button.chip-top:hover {
 .a4-grid {
   display: grid;
   gap: 20px;
+}
+/* Spalten duerfen schmaler als ihr Inhalt werden (sonst wird die Seite breiter als das Handy) */
+.a4-grid > * {
+  min-width: 0;
 }
 @media (min-width: 1100px) {
   .a4-grid {
@@ -1459,23 +1478,173 @@ button.chip-top:hover {
   margin-top: 24px;
   text-align: center;
 }
-.a4-acc-h {
+/* Angeheftet ueber den Konten: Kopf + was gerade einzutragen ist */
+.a4-pin {
   position: sticky;
-  top: 0;
-  z-index: 1;
+  top: 64px;
+  z-index: 3;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--line);
+  background: var(--bg);
+}
+.a4-acc-h {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 6px 0 10px;
-  background: var(--bg);
+  padding: 6px 0 8px;
 }
 .a4-acc-h h2 {
   margin: 0;
   font-family: var(--fh);
   font-weight: 500;
   font-size: 20px;
+}
+.a4-pin-task {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  border: 2px solid var(--accent);
+}
+.a4-pin-l {
+  align-self: flex-start;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.a4-pin-q {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.a4-pin-b {
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: pre-wrap;
+}
+.a4-pin-eb {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.a4-pin-chip {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  font-size: 13px;
+  white-space: nowrap;
+}
+@media (min-width: 1100px) {
+  .a4-pin {
+    top: 0;
+  }
+  /* am PC steht die Aufgabe links daneben */
+  .a4-pin-task {
+    display: none;
+  }
+}
+.a4-step-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.a4-step-row .a4-step-h {
+  margin-bottom: 0;
+}
+.a4-mode {
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: #3a3a3a;
+  font-size: 13px;
+  font-weight: 700;
+}
+.a4-mode.is-given {
+  background: var(--ok);
+  color: #fff;
+}
+.a4-how {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bg-2);
+  border: 2px solid var(--line);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+@media (min-width: 1100px) {
+  .a4-jump {
+    display: none;
+  }
+}
+/* "+" an jeder Kontoseite: eigenen Eintrag anlegen */
+.te-add {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 26px;
+  margin-top: 2px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--faint);
+}
+.te-add:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.te-post {
+  gap: 4px;
+}
+.te-post.m-ok {
+  border-color: var(--ok);
+  background: var(--ok-bg);
+}
+.te-post.m-warn {
+  border-color: var(--warn);
+  background: var(--warn-bg);
+}
+.te-post.m-bad {
+  border-color: var(--bad);
+  background: var(--bad-bg);
+}
+.te-x {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--faint);
+}
+.te-x:hover {
+  background: var(--surface);
+  color: var(--bad);
 }
 
 /* Eintrag in einem Konto: Beschriftung links, Betrag rechts */
@@ -1550,10 +1719,11 @@ button.chip-top:hover {
   background: var(--bad-bg);
 }
 
-/* Tabelle wie in der Klausur: Konto | Soll | Haben */
+/* Tabelle wie in der Klausur: je Konto eine Kopfzeile, darunter Soll | Haben (je halb) */
 .ktab {
   width: 100%;
   border-collapse: collapse;
+  table-layout: fixed;
   border: 2px solid var(--text);
   font-size: 14px;
 }
@@ -1565,50 +1735,100 @@ button.chip-top:hover {
   font-weight: 700;
   text-align: left;
 }
-.ktab thead th:not(:first-child) {
-  width: 32%;
+.ktab thead th + th {
   border-left: 1px solid var(--text);
 }
 .ktab tbody {
-  border-top: 1px solid var(--text);
+  border-top: 2px solid var(--text);
 }
-.ktab tbody.has-new {
+.ktab tbody.has-new td {
   background: var(--accent-soft);
 }
-.ktab-k {
+.ktab-acc th {
   padding: 6px 10px;
+  border-bottom: 1px solid var(--text);
+  background: var(--bg-2);
   font-weight: 500;
   text-align: left;
-  vertical-align: top;
 }
+.ktab-acc b,
 .ktab-k b {
   font-family: var(--fh);
   font-weight: 600;
+  margin-right: 4px;
+}
+.ktab tbody.has-new .ktab-acc th {
+  background: var(--accent);
+  color: #fff;
 }
 .ktab td {
   padding: 2px 4px;
-  border-left: 1px solid var(--text);
   vertical-align: top;
 }
-@media (max-width: 520px) {
-  .ktab {
-    font-size: 13px;
-  }
-  .ktab thead th:not(:first-child) {
-    width: 30%;
-  }
-  .ktab .te {
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 0;
-  }
+.ktab td + td {
+  border-left: 1px solid var(--text);
+}
+/* Anfangsbestaende zum Uebertragen (Konto | Soll | Haben) */
+.ktab-eb {
+  margin-top: 6px;
+}
+.ktab-eb thead th:first-child {
+  width: 46%;
+}
+.ktab-eb .ktab-k {
+  padding: 6px 10px;
+  font-weight: 500;
+  text-align: left;
+}
+.ktab-eb tbody {
+  border-top: 1px solid var(--line-strong);
+}
+.ktab-eb .ktab-v {
+  padding: 6px 10px;
+  border-left: 1px solid var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
 }
 
-/* T-Konten wie auf den Folien */
+/* T-Konten wie auf den Folien – am Handy zwei nebeneinander */
 .tgrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px 10px;
+}
+@media (min-width: 700px) {
+  .tgrid {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+  }
+}
+@media (max-width: 699px) {
+  .tgrid .tk-h {
+    padding: 5px 6px;
+    font-size: 12.5px;
+  }
+  .tk .te {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 2px 4px;
+    font-size: 13px;
+  }
+  .tk .te .te-v {
+    text-align: right;
+  }
+  .tk .te-l {
+    font-size: 11px;
+  }
+  .tk .te-post {
+    flex-direction: row;
+    align-items: center;
+  }
+  .tk .te-post .te-l {
+    display: none;
+  }
 }
 .tk {
   border-radius: 4px;

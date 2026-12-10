@@ -18,8 +18,8 @@ interface Packed {
   e: Record<string, number>;
   s: string[];
   b: number;
-  /** T-Konten: [Aufgabe, pos, ok[], bad[], sb | 0, t] */
-  a?: [string, number, number[], number[], [number, number] | 0, number][];
+  /** T-Konten: [Aufgabe, pos, ok[], bad[], sb | 0, t, Mischung, Anfangsbestaende 0/1] */
+  a?: [string, number, number[], number[], [number, number] | 0, number, number?, number?][];
 }
 
 function pack(p: Progress): Packed {
@@ -30,7 +30,7 @@ function pack(p: Progress): Packed {
     e: p.err,
     s: Object.keys(p.tips),
     b: p.best,
-    a: Object.entries(p.a4 ?? {}).map(([id, s]) => [id, s.pos, s.ok, s.bad, s.sb ?? 0, s.t]),
+    a: Object.entries(p.a4 ?? {}).map(([id, s]) => [id, s.pos, s.ok, s.bad, s.sb ?? 0, s.t, s.g ?? 1, s.eb ? 1 : 0]),
   };
 }
 
@@ -42,7 +42,8 @@ function unpack(k: Packed): Progress {
   p.err = k.e ?? {};
   for (const id of k.s ?? []) p.tips[id] = 1;
   p.best = k.b ?? 0;
-  for (const [id, pos, ok, bad, sb, t] of k.a ?? []) p.a4[id] = { pos, ok, bad, sb: sb || undefined, t };
+  for (const [id, pos, ok, bad, sb, t, g, eb] of k.a ?? [])
+    p.a4[id] = { pos, ok, bad, sb: sb || undefined, t, g: g ?? 1, eb: eb || pos > 0 ? 1 : undefined };
   p.old = 1;
   p.oldA4 = 1;
   return p;

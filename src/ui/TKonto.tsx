@@ -1,4 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { SIDE } from '../domain/accounts';
+import { checkBooking, hintLines, type BookingResult, type HintLine } from '../domain/booking';
+import { ACC, nm } from '../domain/content';
 import { eur, near, parseNum } from '../domain/format';
 import {
   PHASE_NAME,
@@ -6,22 +9,44 @@ import {
   accName,
   accountOrder,
   accountsAt,
+  ebItem,
+  isGivenStep,
   phases,
+  postLabel,
   sbSide,
   stepItem,
   sum,
-  taskAccounts,
   type A4Task,
   type TAccount,
   type TEntry,
 } from '../domain/tkonto';
-import type { Side } from '../domain/types';
-import { a4Advance, a4First, a4Reset, a4SetSB, completeLesson, updateSettings, useProgress, type A4State, type TView } from '../store/progress';
-import { Btn, Footer, Html, Modal, ProgressBar } from './common';
-import { BookingExercise } from './exercises/Booking';
-import { IconX } from './icons';
+import type { Row, Side } from '../domain/types';
+import {
+  a4Advance,
+  a4First,
+  a4Init,
+  a4Reset,
+  a4SetEB,
+  a4SetSB,
+  completeLesson,
+  updateSettings,
+  useProgress,
+  type A4State,
+  type TView,
+} from '../store/progress';
+import { Btn, CheckList, Footer, Html, Modal, Note, ProgressBar, ResultBox, Reveal, SolutionTable, TaskText } from './common';
+import { IconPlus, IconX } from './icons';
 
 const emptyState = (): A4State => ({ pos: 0, ok: [], bad: [], t: 0 });
+
+/** Kurzer Kontoname fuer die kompakten T-Konten ("Verbindlichkeiten aLL" statt Langform). */
+const shortName = (k: string) => ACC[k]?.name ?? accName(k);
+
+/** Buchungssatz in einer Zeile: "6000 20.000 · 2600 3.800 an 4400 23.800" */
+const bookingLine = (S: Row[], H: Row[]) =>
+  `${S.map(([k, v]) => `${k} ${eur(v)}`).join(' · ')}  an  ${H.map(([k, v]) => `${k} ${eur(v)}`).join(' · ')}`;
+
+type Mark = 'ok' | 'warn' | 'bad';
 
 /** Umschalter Tabelle (Klausur) / T-Konten (Folie). */
 export function ViewSwitch({ value }: { value: TView }) {
@@ -48,26 +73,56 @@ interface SbMode {
   res: Record<string, boolean> | null;
 }
 
+/** Eigener Eintrag in einem Konto (noch nicht geprueft). */
+export interface PostEntry {
+  id: number;
+  k: string;
+  side: Side;
+  amt: string;
+  label: string;
+}
+
+/** Selbst in die Konten eintragen: "+" an jeder Kontoseite. */
+export interface PostMode {
+  entries: PostEntry[];
+  add: (k: string, side: Side) => void;
+  set: (id: number, amt: string) => void;
+  remove: (id: number) => void;
+  marks: Record<number, Mark>;
+  focusId: number | null;
+}
+
 interface ViewProps {
   task: A4Task;
   upto: number;
+  /** Anfangsbestaende schon eingetragen? */
+  withAB: boolean;
   /** neu gebuchter Schritt (hervorheben) */
   hl: number | null;
   /** Schlussbestaende eingeben */
   sb?: SbMode;
   /** Schlussbestaende der Loesung zeigen */
   showSB?: boolean;
+  /** selbst eintragen */
+  post?: PostMode;
 }
 
-/** Eintraege einer Seite inkl. Schlussbestand (Eingabe oder Loesung). */
-type Cell = { kind: 'entry'; e: TEntry } | { kind: 'sbIn'; k: string } | { kind: 'sbSol'; v: number } | { kind: 'sum'; v: number };
+type Cell =
+  | { kind: 'entry'; e: TEntry }
+  | { kind: 'sbIn'; k: string }
+  | { kind: 'sbSol'; v: number }
+  | { kind: 'sum'; v: number }
+  | { kind: 'post'; e: PostEntry }
+  | { kind: 'add'; k: string; side: Side };
 
 function cellsOf(a: TAccount, side: Side, p: ViewProps, sbv: Record<string, number>): Cell[] {
   const cells: Cell[] = a[side].map((e) => ({ kind: 'entry', e }));
+  if (p.post) for (const e of p.post.entries) if (e.k === a.k && e.side === side) cells.push({ kind: 'post', e });
   const hasSb = sbv[a.k] != null && sbSide(a.k) === side;
   if (hasSb && p.sb) cells.push({ kind: 'sbIn', k: a.k });
   // Loesung zeigen: am Ende immer, beim Pruefen nur dort, wo der eigene Wert falsch war
   if (hasSb && (p.showSB || p.sb?.res?.[a.k] === false)) cells.push({ kind: 'sbSol', v: sbv[a.k] });
+  if (p.post) cells.push({ kind: 'add', k: a.k, side });
   return cells;
 }
 
@@ -80,7 +135,7 @@ function closedSum(a: TAccount, p: ViewProps, sbv: Record<string, number>): numb
   return moved && s > 0 && near(s, h) ? s : null;
 }
 
-function CellView({ c, hl, sb }: { c: Cell; hl: number | null; sb?: SbMode }) {
+function CellView({ c, hl, sb, post }: { c: Cell; hl: number | null; sb?: SbMode; post?: PostMode }) {
   if (c.kind === 'entry')
     return (
       <span className={`te${c.e.step === hl ? ' is-new' : ''}${c.e.step < 0 ? ' is-ab' : ''}`}>
@@ -102,6 +157,36 @@ function CellView({ c, hl, sb }: { c: Cell; hl: number | null; sb?: SbMode }) {
         <span className="te-v">{eur(c.v)}</span>
       </span>
     );
+  if (c.kind === 'add')
+    return (
+      <button type="button" className="te-add" onClick={() => post!.add(c.k, c.side)} aria-label={`Eintrag ${SIDE[c.side]} ${c.k} ${accName(c.k)}`}>
+        <IconPlus size={15} />
+      </button>
+    );
+  if (c.kind === 'post') {
+    const m = post!.marks[c.e.id];
+    const v = parseNum(c.e.amt);
+    return (
+      <span className={`te te-in te-post${m ? ` m-${m}` : ''}`}>
+        {c.e.label && <span className="te-l">{c.e.label}</span>}
+        <input
+          inputMode="decimal"
+          autoComplete="off"
+          placeholder="Betrag"
+          value={c.e.amt}
+          autoFocus={c.e.id === post!.focusId}
+          onChange={(e) => post!.set(c.e.id, e.target.value)}
+          onBlur={() => {
+            if (!Number.isNaN(v) && c.e.amt.trim()) post!.set(c.e.id, eur(v));
+          }}
+          aria-label={`Betrag ${SIDE[c.e.side]} ${c.e.k} ${accName(c.e.k)}`}
+        />
+        <button type="button" className="te-x" onClick={() => post!.remove(c.e.id)} aria-label="Eintrag entfernen">
+          <IconX size={13} />
+        </button>
+      </span>
+    );
+  }
   const r = sb!.res?.[c.k];
   return (
     <label className={`te te-in${r === true ? ' m-ok' : r === false ? ' m-bad' : ''}`}>
@@ -123,15 +208,17 @@ function CellView({ c, hl, sb }: { c: Cell; hl: number | null; sb?: SbMode }) {
   );
 }
 
-/** Konten als Tabelle wie in der Klausur: Konto | Soll | Haben. */
+/**
+ * Konten als Tabelle wie in der Klausur (Soll | Haben). Jedes Konto hat eine eigene
+ * Kopfzeile, darunter zwei gleich breite Spalten – gut lesbar auch am Handy.
+ */
 function TableView(p: ViewProps) {
-  const A = useMemo(() => accountsAt(p.task, p.upto), [p.task, p.upto]);
+  const A = useMemo(() => accountsAt(p.task, p.upto, p.withAB), [p.task, p.upto, p.withAB]);
   const sbv = useMemo(() => Object.fromEntries(p.task.sb.map((x) => [x.k, x.v])), [p.task]);
   return (
     <table className="ktab">
       <thead>
         <tr>
-          <th>Konto</th>
           <th>Soll (€)</th>
           <th>Haben (€)</th>
         </tr>
@@ -144,15 +231,15 @@ function TableView(p: ViewProps) {
         const n = Math.max(S.length, H.length, 1);
         return (
           <tbody key={k} className={a.S.concat(a.H).some((e) => e.step === p.hl) ? 'has-new' : ''}>
+            <tr className="ktab-acc">
+              <th colSpan={2} scope="rowgroup">
+                <b>{k}</b> {accName(k)}
+              </th>
+            </tr>
             {Array.from({ length: n }, (_, i) => (
               <tr key={i}>
-                {i === 0 && (
-                  <th scope="rowgroup" rowSpan={n + (total != null ? 1 : 0)} className="ktab-k">
-                    <b>{k}</b> {accName(k)}
-                  </th>
-                )}
-                <td>{S[i] && <CellView c={S[i]} hl={p.hl} sb={p.sb} />}</td>
-                <td>{H[i] && <CellView c={H[i]} hl={p.hl} sb={p.sb} />}</td>
+                <td>{S[i] && <CellView c={S[i]} hl={p.hl} sb={p.sb} post={p.post} />}</td>
+                <td>{H[i] && <CellView c={H[i]} hl={p.hl} sb={p.sb} post={p.post} />}</td>
               </tr>
             ))}
             {total != null && (
@@ -174,7 +261,7 @@ function TableView(p: ViewProps) {
 
 /** Konten als T-Konten wie auf den Folien. */
 function TGridView(p: ViewProps) {
-  const A = useMemo(() => accountsAt(p.task, p.upto), [p.task, p.upto]);
+  const A = useMemo(() => accountsAt(p.task, p.upto, p.withAB), [p.task, p.upto, p.withAB]);
   const sbv = useMemo(() => Object.fromEntries(p.task.sb.map((x) => [x.k, x.v])), [p.task]);
   return (
     <div className="tgrid">
@@ -186,10 +273,10 @@ function TGridView(p: ViewProps) {
         const isNew = a.S.concat(a.H).some((e) => e.step === p.hl);
         return (
           <section key={k} className={`tk${k === '8020' ? ' tk-wide' : ''}${isNew ? ' has-new' : ''}`} aria-label={`${k} ${accName(k)}`}>
-            <header className="tk-h">
+            <header className="tk-h" title={`${k} ${accName(k)}`}>
               <span>S</span>
               <span className="tk-n">
-                <b>{k}</b> {accName(k)}
+                <b>{k}</b> {shortName(k)}
               </span>
               <span>H</span>
             </header>
@@ -197,7 +284,7 @@ function TGridView(p: ViewProps) {
               {(['S', 'H'] as const).map((side) => (
                 <div key={side} className="tk-c">
                   {(side === 'S' ? S : H).map((c, i) => (
-                    <CellView key={i} c={c} hl={p.hl} sb={p.sb} />
+                    <CellView key={c.kind === 'post' ? `p${c.e.id}` : i} c={c} hl={p.hl} sb={p.sb} post={p.post} />
                   ))}
                   {total != null && <CellView c={{ kind: 'sum', v: total }} hl={null} />}
                 </div>
@@ -214,23 +301,71 @@ export function AccountsView(p: ViewProps & { view: TView }) {
   return p.view === 'table' ? <TableView {...p} /> : <TGridView {...p} />;
 }
 
-/** Arbeitsbereich einer T-Konten-Aufgabe (Klausur A4). */
+/** Anfangsbestaende wie in der Klausur-Tabelle (zum Uebertragen). */
+function OpeningTable({ task }: { task: A4Task }) {
+  return (
+    <table className="ktab ktab-eb">
+      <thead>
+        <tr>
+          <th>Konto</th>
+          <th>Soll (€)</th>
+          <th>Haben (€)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {task.acc
+          .filter((a) => a.s)
+          .map((a) => (
+            <tr key={a.k}>
+              <th scope="row" className="ktab-k">
+                <b>{a.k}</b> {accName(a.k)}
+              </th>
+              <td className="ktab-v">{a.s === 'S' ? eur(a.v) : ''}</td>
+              <td className="ktab-v">{a.s === 'H' ? eur(a.v) : ''}</td>
+            </tr>
+          ))}
+      </tbody>
+    </table>
+  );
+}
+
+type Final = { res: BookingResult | null; ok: boolean; firstOk: boolean; skip: boolean };
+
+/** Arbeitsbereich einer T-Konten-Aufgabe (Klausur A4): alles selbst in die Konten eintragen. */
 export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () => void }) {
   const p = useProgress();
   const task = TASK_BY_ID[taskId];
   const st = p.a4[taskId] ?? emptyState();
   const N = task.steps.length;
-  const [final, setFinal] = useState(false);
+  const seed = st.g ?? 1;
+  const ebDone = !!st.eb || st.pos > 0 || !!st.sb;
+
+  const [pending, setPending] = useState<PostEntry[]>([]);
+  const [focusId, setFocusId] = useState<number | null>(null);
+  const nextId = useRef(1);
+  const [tries, setTries] = useState(0);
+  const [warn, setWarn] = useState<string | null>(null);
+  const [hint, setHint] = useState<{ msg: string; lines: HintLine[] } | null>(null);
+  const [marks, setMarks] = useState<Record<number, Mark>>({});
+  const [final, setFinal] = useState<Final | null>(null);
   const [sbVals, setSbVals] = useState<Record<string, string>>({});
   const [sbRes, setSbRes] = useState<Record<string, boolean> | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
-  const accounts = useMemo(() => taskAccounts(task), [task]);
   const ref = useRef<HTMLDivElement>(null);
+  const accRef = useRef<HTMLElement>(null);
 
-  const phase: 'steps' | 'sb' | 'done' = st.pos < N ? 'steps' : st.sb && !sbRes ? 'done' : 'sb';
-  const posted = Math.min(N, st.pos + (final ? 1 : 0));
-  // zuletzt gebuchter Schritt wird markiert (nie die Anfangsbestaende, die haben step -1)
-  const hl = phase !== 'steps' ? null : final ? st.pos : st.pos > 0 ? st.pos - 1 : null;
+  // Mischung (vorgegeben / selbst buchen) fuer diesen Durchlauf festlegen
+  useLayoutEffect(() => {
+    a4Init(taskId);
+  }, [taskId]);
+
+  const phase: 'eb' | 'steps' | 'sb' | 'done' = !ebDone ? 'eb' : st.pos < N ? 'steps' : st.sb && !sbRes ? 'done' : 'sb';
+  const item = phase === 'eb' ? ebItem(task) : phase === 'steps' ? stepItem(task, st.pos) : null;
+  const given = phase === 'eb' || (phase === 'steps' && isGivenStep(task, st.pos, seed));
+  const label = phase === 'eb' ? 'AB' : phase === 'steps' ? postLabel(task, st.pos) : '';
+  const withAB = ebDone || (phase === 'eb' && !!final);
+  const posted = phase === 'steps' ? st.pos + (final ? 1 : 0) : phase === 'eb' ? 0 : N;
+  const hl = final ? (phase === 'eb' ? -1 : st.pos) : null;
   const view = p.settings.tview;
 
   // Zurueck-Taste schliesst den Arbeitsbereich (Fortschritt ist gespeichert).
@@ -257,9 +392,85 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
     else onClose();
   };
 
+  const resetStep = () => {
+    setPending([]);
+    setTries(0);
+    setWarn(null);
+    setHint(null);
+    setMarks({});
+    setFinal(null);
+  };
+
+  const post: PostMode | undefined =
+    item && !final
+      ? {
+          entries: pending,
+          focusId,
+          marks,
+          add: (k, side) => {
+            const id = nextId.current++;
+            setPending((x) => [...x, { id, k, side, amt: '', label }]);
+            setFocusId(id);
+            setMarks({});
+            setWarn(null);
+          },
+          set: (id, amt) => setPending((x) => x.map((e) => (e.id === id ? { ...e, amt } : e))),
+          remove: (id) => {
+            setPending((x) => x.filter((e) => e.id !== id));
+            setMarks({});
+          },
+        }
+      : undefined;
+
+  const finish = (res: BookingResult | null, ok: boolean, skip = false) => {
+    setFinal({ res, ok, firstOk: ok && tries === 0, skip });
+    setHint(null);
+    setWarn(null);
+    setPending([]);
+    setMarks({});
+    if (!ok) navigator.vibrate?.(40);
+  };
+
+  const check = () => {
+    if (!item || final) return;
+    if (!pending.length) return setWarn('Trag die Buchung in die Konten ein: Tippe beim richtigen Konto in der Soll- oder Haben-Spalte auf „+“.');
+    if (pending.some((e) => Number.isNaN(parseNum(e.amt)))) return setWarn('Jeder Eintrag braucht einen Betrag.');
+    const sE = pending.filter((e) => e.side === 'S');
+    const hE = pending.filter((e) => e.side === 'H');
+    const toRows = (l: PostEntry[]): Row[] => l.map((e) => [e.k, parseNum(e.amt)]);
+    const res = checkBooking(item, toRows(sE), toRows(hE));
+    if (tries === 0 && phase === 'steps') a4First(taskId, st.pos, res.ok, res.ok ? undefined : res.cat);
+    if (!res.ok && tries === 0) {
+      setTries(1);
+      const lines = hintLines(item, res.rows);
+      setHint({ msg: phase === 'eb' ? 'Noch nicht alle Anfangsbestände stimmen – vergleich deine Einträge mit der Liste.' : res.msg, lines });
+      const m: Record<number, Mark> = {};
+      for (const l of lines) {
+        if (!l.ui) continue;
+        const e = (l.ui.side === 'S' ? sE : hE)[l.ui.i];
+        if (e) m[e.id] = l.st === 'ok' ? 'ok' : l.st === 'bad' ? 'bad' : 'warn';
+      }
+      setMarks(m);
+      navigator.vibrate?.(40);
+      return;
+    }
+    finish(res, res.ok);
+  };
+
+  const skip = () => {
+    if (tries === 0 && phase === 'steps') a4First(taskId, st.pos, false, 'Lösung angesehen');
+    finish(null, false, true);
+  };
+
   const next = () => {
+    const firstOk = !!final?.firstOk;
+    resetStep();
+    if (phase === 'eb') {
+      a4SetEB(taskId);
+      completeLesson(null, firstOk ? 1 : 0.5, 10);
+      return;
+    }
     const i = st.pos;
-    setFinal(false);
     a4Advance(taskId, i + 1);
     // Phase fertig? Dann gibt es XP (Genauigkeit dieser Phase).
     const ph = task.steps[i].ph;
@@ -270,12 +481,12 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
     }
   };
 
-  const checkSB = (skip = false) => {
+  const checkSB = (skipSB = false) => {
     const res: Record<string, boolean> = {};
     let ok = 0;
     for (const { k, v } of task.sb) {
       const u = parseNum(sbVals[k] ?? '');
-      res[k] = !skip && near(u, v);
+      res[k] = !skipSB && near(u, v);
       if (res[k]) ok++;
     }
     setSbRes(res);
@@ -285,7 +496,7 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
 
   const restart = () => {
     a4Reset(taskId);
-    setFinal(false);
+    resetStep();
     setSbVals({});
     setSbRes(null);
     setConfirmReset(false);
@@ -294,6 +505,8 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
   const phs = phases(task);
   const sbMode: SbMode | undefined = phase === 'sb' ? { vals: sbVals, set: (k, v) => setSbVals((x) => ({ ...x, [k]: v })), res: sbRes } : undefined;
   const sbOk = sbRes ? Object.values(sbRes).filter(Boolean).length : 0;
+  const stepCount = N + 2;
+  const doneCount = (ebDone ? 1 : 0) + posted + (st.sb ? 1 : 0) + (phase === 'eb' && final ? 1 : 0);
 
   return (
     <div className="lesson a4" ref={ref}>
@@ -301,7 +514,7 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
         <button type="button" className="icon-btn" onClick={close} aria-label="Schließen (Fortschritt bleibt gespeichert)">
           <IconX />
         </button>
-        <ProgressBar value={(posted + (st.sb ? 1 : 0)) / (N + 1)} label="Fortschritt der Aufgabe" />
+        <ProgressBar value={doneCount / stepCount} label="Fortschritt der Aufgabe" />
       </header>
 
       <main className="lesson-body a4-body">
@@ -309,6 +522,7 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
           <div className="ex-head">Klausur A4 · T-Konten und Abschluss</div>
           <h1 className="a4-title">{task.t}</h1>
           <div className="a4-phases">
+            <span className={`a4-ph${ebDone ? ' is-done' : ' is-cur'}`}>Anfangsbestände</span>
             {phs.map(({ ph, idx }) => {
               const done = idx.filter((i) => i < posted).length;
               const cur = phase === 'steps' && idx.includes(st.pos);
@@ -324,13 +538,11 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
 
         <div className="a4-grid">
           <div className="a4-main">
-            <details className="task-ctx a4-task" open={st.pos === 0 && !final}>
+            <details className="task-ctx a4-task" open={phase === 'eb' && !final}>
               <summary className="task-l">
-                <span>Aufgabe: Anfangsbestände, Geschäftsfälle, Abschlussangaben</span>
+                <span>Aufgabe: Geschäftsfälle und Abschlussangaben</span>
               </summary>
-              <p>
-                {task.ctx} Die Anfangsbestände stehen schon in den Konten.
-              </p>
+              <p>{task.ctx}</p>
               <div className="a4-sub">Geschäftsfälle</div>
               <Html className="a4-gf" html={task.gf} />
               <div className="a4-sub">Abschlussangaben</div>
@@ -341,26 +553,99 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
               </ul>
             </details>
 
-            {phase === 'steps' && (
+            {item && (
               <div className="a4-step">
-                <div className="a4-step-h">
-                  Schritt {st.pos + 1} von {N} · {PHASE_NAME[task.steps[st.pos].ph]}
+                <div className="a4-step-row">
+                  <span className="a4-step-h">
+                    {phase === 'eb' ? 'Schritt 1 · Anfangsbestände' : `Schritt ${st.pos + 2} von ${N + 1} · ${PHASE_NAME[task.steps[st.pos].ph]}`}
+                  </span>
+                  {phase === 'steps' && <span className={`a4-mode${given ? ' is-given' : ''}`}>{given ? 'Buchungssatz vorgegeben' : 'Selbst buchen'}</span>}
                 </div>
-                <BookingExercise
-                  key={`${taskId}-${st.pos}`}
-                  ex={{ kind: 'bs', id: stepItem(task, st.pos).id, item: stepItem(task, st.pos) }}
-                  bank={p.settings.bank}
-                  bankAccounts={accounts}
-                  onFirst={(ok, cat) => a4First(taskId, st.pos, ok, cat)}
-                  onFinal={() => setFinal(true)}
-                  onNext={next}
-                />
+
+                {phase === 'eb' ? (
+                  <>
+                    <p className="q-text">Übertrag die Anfangsbestände in die Konten – wie in der Klausur.</p>
+                    <OpeningTable task={task} />
+                  </>
+                ) : (
+                  <>
+                    {item.ctx && (
+                      <details className="task-ctx">
+                        <summary className="task-l">
+                          <span>Abschlussangaben</span>
+                        </summary>
+                        <TaskText text={item.ctx} />
+                      </details>
+                    )}
+                    <TaskText className="q-text" text={item.q} />
+                    {given && (
+                      <>
+                        <div className="lbl">Buchungssatz</div>
+                        <SolutionTable S={item.S} H={item.H} />
+                      </>
+                    )}
+                  </>
+                )}
+
+                {!final && (
+                  <div className="a4-how">
+                    <span>
+                      Trag {phase === 'eb' ? 'die Beträge' : 'die Buchung'} selbst ein: beim Konto in der Soll- oder Haben-Spalte auf <b>+</b> tippen, Betrag eingeben.
+                    </span>
+                    <Btn variant="ghost" small className="a4-jump" onClick={() => accRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+                      Zu den Konten
+                    </Btn>
+                  </div>
+                )}
+
+                {warn && (
+                  <div className="fb-block" role="status">
+                    <ResultBox tone="warn">
+                      <div className="rbox-t">{warn}</div>
+                    </ResultBox>
+                  </div>
+                )}
+
+                {hint && (
+                  <Reveal className="fb-block" role="status">
+                    <ResultBox tone="bad">
+                      <div className="rbox-t">{hint.msg || 'Noch nicht ganz.'}</div>
+                    </ResultBox>
+                    <CheckList
+                      items={hint.lines.map((l) =>
+                        l.st === 'miss'
+                          ? { st: 'bad', label: 'Fehlt', title: 'Noch ein Eintrag', side: SIDE[l.side], text: l.t }
+                          : { st: l.st, title: nm(l.k!), side: SIDE[l.side], text: l.st === 'ok' ? '' : l.t },
+                      )}
+                    />
+                    <p className="fb-x">Korrigier deine Einträge in den Konten und prüf nochmal.</p>
+                  </Reveal>
+                )}
+
+                {final && (
+                  <Reveal className="explain">
+                    <ResultBox tone={final.ok ? 'ok' : final.skip ? 'warn' : 'bad'}>
+                      <div className="rbox-t">
+                        {final.ok ? 'Richtig eingetragen – steht jetzt blau markiert in den Konten.' : final.skip ? 'Lösung – so steht es jetzt in den Konten.' : `${final.res?.msg ?? 'Nicht ganz.'} Die richtige Buchung steht jetzt in den Konten.`}
+                      </div>
+                    </ResultBox>
+                    {!final.ok && (
+                      <>
+                        <div className="lbl">{phase === 'eb' ? 'Anfangsbestände' : 'So wird gebucht'}</div>
+                        <SolutionTable S={item.S} H={item.H} />
+                      </>
+                    )}
+                    {item.note && <Note title="Hinweis">{item.note}</Note>}
+                  </Reveal>
+                )}
               </div>
             )}
 
             {phase === 'sb' && (
               <div className="a4-step">
-                <div className="a4-step-h">Letzter Schritt · Schlussbestände</div>
+                <div className="a4-step-row">
+                  <span className="a4-step-h">Letzter Schritt · Schlussbestände</span>
+                </div>
                 <p className="q-text">Schließ die Bestandskonten ab: Trag in jedes Bestandskonto den Saldo ein, der ins Schlussbilanzkonto (SBK) geht.</p>
                 <div className="ask">Saldo = größere Seite minus kleinere Seite. Aktivkonten: Saldo im Haben, Passivkonten: im Soll.</div>
                 {sbRes && (
@@ -380,7 +665,9 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
 
             {phase === 'done' && st.sb && (
               <div className="a4-step">
-                <div className="a4-step-h">Aufgabe abgeschlossen</div>
+                <div className="a4-step-row">
+                  <span className="a4-step-h">Aufgabe abgeschlossen</span>
+                </div>
                 <div className={`rbox rbox-${st.sb[0] === st.sb[1] && st.bad.length === 0 ? 'ok' : 'warn'}`}>
                   <div className="rbox-t">
                     {st.ok.length} von {N} Buchungen auf Anhieb richtig · {st.sb[0]} von {st.sb[1]} Schlussbeständen
@@ -389,23 +676,53 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
                 </div>
                 <div className="a4-actions">
                   <Btn variant="ghost" onClick={() => setConfirmReset(true)}>
-                    Von vorn beginnen
+                    Von vorn beginnen (neu gemischt)
                   </Btn>
                 </div>
               </div>
             )}
           </div>
 
-          <aside className="a4-acc" aria-label="Konten">
-            <div className="a4-acc-h">
-              <h2>Konten</h2>
-              <ViewSwitch value={view} />
+          <aside className="a4-acc" aria-label="Konten" ref={accRef}>
+            {/* Angeheftet: Kopf der Konten + was gerade einzutragen ist (bleibt beim Scrollen sichtbar) */}
+            <div className="a4-pin">
+              <div className="a4-acc-h">
+                <h2>Konten</h2>
+                <ViewSwitch value={view} />
+              </div>
+              {item && !final && phase === 'steps' && (
+                <div className="a4-pin-task">
+                  <span className="a4-pin-l">{PHASE_NAME[task.steps[st.pos].ph]}</span>
+                  <span className="a4-pin-q">{item.q}</span>
+                  {given && <span className="a4-pin-b">{bookingLine(item.S, item.H)}</span>}
+                </div>
+              )}
+              {item && !final && phase === 'eb' && (
+                <div className="a4-pin-task">
+                  <span className="a4-pin-l">Anfangsbestände</span>
+                  <div className="a4-pin-eb">
+                    {task.acc
+                      .filter((a) => a.s)
+                      .map((a) => (
+                        <span key={a.k} className="a4-pin-chip">
+                          <b>{a.k}</b> {eur(a.v)} {a.s === 'S' ? 'Soll' : 'Haben'}
+                        </span>
+                      ))}
+                  </div>
+                </div>
+              )}
+              {phase === 'sb' && !sbRes && (
+                <div className="a4-pin-task">
+                  <span className="a4-pin-l">Schlussbestände</span>
+                  <span className="a4-pin-q">Saldo jedes Bestandskontos ins grün umrandete Feld eintragen.</span>
+                </div>
+              )}
             </div>
-            <AccountsView task={task} upto={posted} hl={hl} view={view} sb={sbMode} showSB={phase === 'done'} />
+            <AccountsView task={task} upto={posted} withAB={withAB} hl={hl} view={view} sb={sbMode} showSB={phase === 'done'} post={post} />
           </aside>
         </div>
 
-        {phase !== 'done' && st.pos > 0 && (
+        {phase !== 'done' && (ebDone || st.pos > 0) && (
           <div className="a4-reset">
             <Btn variant="plain" small onClick={() => setConfirmReset(true)}>
               Aufgabe von vorn beginnen
@@ -414,6 +731,14 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
         )}
       </main>
 
+      {item && (
+        <Footer
+          status={final ? (final.ok ? (final.firstOk ? 'ok' : 'okTip') : final.skip ? 'skip' : 'bad') : 'idle'}
+          title={final ? (final.ok ? (final.firstOk ? 'Richtig!' : 'Richtig mit Tipp') : final.skip ? 'Lösung' : 'Nicht ganz') : undefined}
+          primary={final ? { label: 'Weiter', onClick: next } : { label: tries ? 'Nochmal prüfen' : 'Prüfen', onClick: check }}
+          secondary={final ? [] : [{ label: 'Lösung', onClick: skip }]}
+        />
+      )}
       {phase === 'sb' && (
         <Footer
           status={sbRes ? (sbOk === task.sb.length ? 'ok' : 'bad') : 'idle'}
@@ -436,7 +761,7 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
       {confirmReset && (
         <Modal onClose={() => setConfirmReset(false)}>
           <h3 className="modal-t">Aufgabe von vorn beginnen?</h3>
-          <p className="modal-s">Alle Buchungen dieser Aufgabe werden zurückgesetzt. Deine XP und die anderen Aufgaben bleiben.</p>
+          <p className="modal-s">Alle Einträge dieser Aufgabe werden zurückgesetzt, und welche Buchungssätze vorgegeben sind, wird neu gemischt. Deine XP und die anderen Aufgaben bleiben.</p>
           <div className="modal-a">
             <Btn variant="ghost" block onClick={() => setConfirmReset(false)} autoFocus>
               Abbrechen

@@ -67,13 +67,13 @@ export function entryLabel(st: A4Step, side: Side): string {
   return counter;
 }
 
-/** Kontenstand nach den ersten `upto` Schritten. */
-export function accountsAt(t: A4Task, upto: number): Record<string, TAccount> {
+/** Kontenstand nach den ersten `upto` Schritten (withAB = Anfangsbestaende schon eingetragen). */
+export function accountsAt(t: A4Task, upto: number, withAB = true): Record<string, TAccount> {
   const A: Record<string, TAccount> = {};
   const get = (k: string) => (A[k] ??= { k, S: [], H: [] });
   for (const a of t.acc) {
     const acc = get(a.k);
-    if (a.s) acc[a.s].push({ label: 'AB', v: a.v, step: -1 });
+    if (a.s && withAB) acc[a.s].push({ label: 'AB', v: a.v, step: -1 });
   }
   get('8020');
   t.steps.slice(0, upto).forEach((st, i) => {
@@ -126,6 +126,26 @@ export function stepItem(t: A4Task, i: number): Item {
   };
 }
 
+/** Anfangsbestaende als pruefbare "Buchung": Aktivkonten im Soll, Passivkonten im Haben. */
+export function ebItem(t: A4Task): Item {
+  return {
+    id: `a4:${t.id}:eb`,
+    ch: 'A4',
+    src: t.t,
+    q: 'Übertragen Sie die Anfangsbestände in die Konten.',
+    S: t.acc.filter((a) => a.s === 'S').map((a) => [a.k, a.v] as Row),
+    H: t.acc.filter((a) => a.s === 'H').map((a) => [a.k, a.v] as Row),
+    lv: 0,
+  };
+}
+
+/** Beschriftung, die ein eigener Eintrag bei diesem Schritt bekommt. */
+export function postLabel(t: A4Task, i: number | 'eb'): string {
+  if (i === 'eb') return 'AB';
+  const st = t.steps[i];
+  return st.ph === 'gf' ? st.l.replace('Geschäftsfall ', '') : '';
+}
+
 /** Alle Konten, die in der Aufgabe vorkommen (fuer die Kontenauswahl). */
 export function taskAccounts(t: A4Task): string[] {
   const s = new Set(t.acc.map((a) => a.k));
@@ -133,6 +153,16 @@ export function taskAccounts(t: A4Task): string[] {
   s.add('8020');
   s.add('8010');
   return [...s];
+}
+
+/**
+ * Ist der Buchungssatz bei diesem Schritt vorgegeben (dann nur in die Konten eintragen)?
+ * Etwa jeder zweite Schritt, je Durchlauf (seed) anders gemischt.
+ */
+export function isGivenStep(t: A4Task, i: number, seed: number): boolean {
+  let h = 2166136261 ^ seed;
+  for (const c of `${t.id}:${i}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return ((h >>> 0) % 100) < 50;
 }
 
 /** Phasen mit Schritt-Indizes. */

@@ -5,6 +5,7 @@ import { ACC, BYID, ITEMS, LEVELS } from '../src/domain/content';
 import { eur, parseNum } from '../src/domain/format';
 import { genBooking } from '../src/domain/generate';
 import { TASKS, accountOrder, accountsAt, saldoOf, sbSide, stepItem } from '../src/domain/tkonto';
+import type { Row } from '../src/domain/types';
 import { GF_ITEMS, gfClass } from '../src/domain/grundfall';
 import { ALL_IDS, LESSONS, UNITS } from '../src/engine/course';
 import { fromId } from '../src/engine/exercise';
@@ -164,6 +165,15 @@ describe('Buchungssatz pruefen', () => {
     expect(r.cat).toBe('Vorsteuer/Umsatzsteuer verwechselt');
     const hints = hintLines(it91, r.rows);
     expect(hints.some((h) => h.st === 'bad')).toBe(true);
+  });
+
+  it('Forderung/Verbindlichkeit nur melden, wenn wirklich vertauscht', () => {
+    // Loesung mit 2400 und 4400 – Fehler liegt woanders
+    const it2 = { ...it91, id: 'x', S: [['2400', 100], ['2600', 19]] as Row[], H: [['4400', 119]] as Row[] };
+    const r = checkBooking(it2, [['2400', 100], ['2600', 20]], [['4400', 119]]);
+    expect(r.cat).not.toBe('Forderung/Verbindlichkeit verwechselt');
+    const r2 = checkBooking(it91, [['2280', 100], ['2600', 19]], [['2400', 119]]);
+    expect(r2.cat).toBe('Forderung/Verbindlichkeit verwechselt');
   });
 
   it('keine Buchung', () => {
