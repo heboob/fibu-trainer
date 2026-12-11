@@ -456,6 +456,9 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
   const [booked, setBooked] = useState<Booked | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const accRef = useRef<HTMLElement>(null);
+  const gfRef = useRef<HTMLDivElement>(null);
+  // Aufgabenstellung steht oben und ist aufgeklappt; zuklappen geht per Tipp auf die Ueberschrift
+  const [showTask, setShowTask] = useState(true);
 
   useLayoutEffect(() => {
     a4Init(taskId);
@@ -787,6 +790,16 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
     setConfirmReset(false);
   };
 
+  // In der Liste der Geschaeftsfaelle: aktuellen markieren, erledigte grau
+  const gfCur = phase === 'steps' && task.steps[st.pos].ph === 'gf' ? task.steps.slice(0, st.pos).filter((x) => x.ph === 'gf').length : -1;
+  const gfDone = task.steps.slice(0, phase === 'steps' ? st.pos : phase === 'eb' ? 0 : N).filter((x) => x.ph === 'gf').length;
+  useEffect(() => {
+    gfRef.current?.querySelectorAll('li').forEach((li, i) => {
+      li.classList.toggle('is-cur', i === gfCur);
+      li.classList.toggle('is-done', i < gfDone && i !== gfCur);
+    });
+  }, [gfCur, gfDone]);
+
   const phs = phases(task);
   const sbMode: SbMode | undefined = phase === 'sb' ? { vals: sbVals, set: (k, v) => setSbVals((x) => ({ ...x, [k]: v })), res: sbRes, lock: watching } : undefined;
   const sbOk = sbRes ? Object.values(sbRes).filter(Boolean).length : 0;
@@ -827,7 +840,7 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
 
         <div className="a4-grid">
           <div className="a4-main">
-            <details className="task-ctx a4-task" open={(phase === 'eb' || (!withEB && st.pos === 0 && sub === 'book')) && !final && !watch}>
+            <details className="task-ctx a4-task" open={showTask} onToggle={(e) => setShowTask(e.currentTarget.open)}>
               <summary className="task-l">
                 <span>Aufgabe{task.gf ? ': Geschäftsfälle' : ''}{task.abl.length ? (task.gf ? ' und Abschlussangaben' : ': Abschlussangaben') : ''}</span>
               </summary>
@@ -835,7 +848,9 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
               {task.gf && (
                 <>
                   <div className="a4-sub">Geschäftsfälle</div>
-                  <Html className="a4-gf" html={task.gf} />
+                  <div ref={gfRef}>
+                    <Html className="a4-gf" html={task.gf} />
+                  </div>
                 </>
               )}
               {task.abl.length > 0 && (

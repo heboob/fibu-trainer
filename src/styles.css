@@ -1452,12 +1452,9 @@ button.chip-top:hover {
 .lesson.a4 .lesson-body.a4-body {
   max-width: 1400px;
 }
-/* In der schmalen Spalte stehen Soll und Haben untereinander */
-.a4-main .bk {
-  grid-template-columns: 1fr;
-}
-.a4-main .bk-an {
-  padding-top: 0;
+/* Aufgabe und aktueller Schritt oben (gut lesbare Breite), die T-Konten darunter ueber die volle Breite */
+.a4-main {
+  max-width: 1000px;
 }
 .a4-title {
   margin: 2px 0 12px;
@@ -1518,16 +1515,7 @@ button.chip-top:hover {
 }
 @media (min-width: 1100px) {
   .a4-grid {
-    grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
-    align-items: start;
     gap: 28px;
-  }
-  .a4-acc {
-    position: sticky;
-    top: 72px;
-    max-height: calc(100dvh - 72px - 120px);
-    overflow-y: auto;
-    padding-right: 4px;
   }
 }
 .a4-task p {
@@ -1648,14 +1636,17 @@ button.chip-top:hover {
   font-size: 13px;
   white-space: nowrap;
 }
-@media (min-width: 1100px) {
-  .a4-pin {
-    top: 0;
-  }
-  /* am PC steht die Aufgabe links daneben */
-  .a4-pin-task {
-    display: none;
-  }
+/* aktueller Geschaeftsfall in der Aufgabenliste */
+.a4-gf li.is-cur {
+  margin-left: -8px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+.a4-gf li.is-done {
+  color: var(--mut);
 }
 .a4-step-row {
   display: flex;
@@ -3946,26 +3937,9 @@ ul.plain li + li {
 .exam-a4 > * {
   min-width: 0;
 }
-@media (min-width: 1100px) {
-  .exam-a4 {
-    display: grid;
-    grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
-    gap: 28px;
-    align-items: start;
-  }
-  .exam-a4-task {
-    position: sticky;
-    top: 84px;
-    max-height: calc(100dvh - 200px);
-    overflow-y: auto;
-    padding-right: 6px;
-  }
-  .exam-a4-task .q-text {
-    font-size: 16px;
-  }
-  .exam-a4 .exam-acc-h {
-    margin-top: 0;
-  }
+/* Klausur A4: Aufgabe oben, Konten darunter */
+.exam-a4-task {
+  max-width: 1000px;
 }
 
 /* ---------- Zuschauen (Live-Loesung) ---------- */
