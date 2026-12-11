@@ -682,7 +682,12 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
   const applyThought = (x: Thought, target: WatchTarget, scroll = true) => {
     if (!x.k || !x.side || x.v == null) return;
     const { k, side, v } = x;
-    if (target === 'book') return putRow(side, k, v);
+    if (target === 'book') {
+      putRow(side, k, v);
+      // Feld mit dem neuen Eintrag ins Bild holen – der Gedanke dazu steht direkt darueber
+      if (scroll) requestAnimationFrame(() => ref.current?.querySelector('.a4-step .bk')?.scrollIntoView({ block: 'nearest', behavior: reduceMotion() ? 'auto' : 'smooth' }));
+      return;
+    }
     if (target === 'sb') setSbVals((o) => ({ ...o, [k]: eur(v) }));
     else {
       const id = nextId.current++;
@@ -822,11 +827,10 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
 
         <div className="a4-grid">
           <div className="a4-main">
-            <details className="task-ctx a4-task" open={(phase === 'eb' || (st.pos === 0 && sub === 'book')) && !final && !watch}>
+            <details className="task-ctx a4-task" open={(phase === 'eb' || (!withEB && st.pos === 0 && sub === 'book')) && !final && !watch}>
               <summary className="task-l">
                 <span>Aufgabe{task.gf ? ': Geschäftsfälle' : ''}{task.abl.length ? (task.gf ? ' und Abschlussangaben' : ': Abschlussangaben') : ''}</span>
               </summary>
-              {task.sub && <p className="a4-ctx-sub">{task.sub}</p>}
               <p>{task.ctx}</p>
               {task.gf && (
                 <>
@@ -883,6 +887,8 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
                     {booking && (
                       <>
                         {item.ask && <div className="ask">{item.ask}</div>}
+                        {/* Beim Vormachen stehen die Gedanken ueber dem Feld, das sich darunter fuellt */}
+                        {watch && <ThinkPanel w={watch} onAll={showAll} />}
                         <BookingEditor rows={rows} onChange={editRows} marks={bookMarks} locked={watching} />
                       </>
                     )}
@@ -906,7 +912,7 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
                   </>
                 )}
 
-                {watch && <ThinkPanel w={watch} onAll={showAll} />}
+                {watch && !booking && <ThinkPanel w={watch} onAll={showAll} />}
 
                 {!final && !watching && !booking && (
                   <div className="a4-how">
@@ -1078,7 +1084,7 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
       {item && !watching && booking && (
         <Footer
           status="idle"
-          primary={{ label: tries ? 'Nochmal prüfen' : 'Buchungssatz prüfen', onClick: checkBook }}
+          primary={{ label: tries ? 'Nochmal prüfen' : 'Prüfen', onClick: checkBook }}
           secondary={[
             { label: 'Zuschauen', onClick: startWatch },
             { label: 'Lösung', onClick: skipBook },
