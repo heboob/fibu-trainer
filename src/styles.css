@@ -1893,87 +1893,136 @@ button.chip-top:hover {
   white-space: nowrap;
 }
 
-/* T-Konten wie auf den Folien – am Handy zwei nebeneinander */
+/* T-Konten-Karten wie im DHBW-T-Konten-Trainer: am Handy untereinander, sonst nebeneinander */
 .tgrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 12px 10px;
+  grid-template-columns: 1fr;
+  gap: 12px;
 }
-@media (min-width: 700px) {
+@media (min-width: 560px) {
   .tgrid {
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
     gap: 14px;
   }
 }
-@media (max-width: 699px) {
-  .tgrid .tk-h {
-    padding: 5px 6px;
-    font-size: 12.5px;
-  }
-  .tk .te {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0;
-    padding: 2px 4px;
-    font-size: 13px;
-  }
-  .tk .te .te-v {
-    text-align: right;
-  }
-  .tk .te-l {
-    font-size: 11px;
-  }
-  .tk .te-post {
-    flex-direction: row;
-    align-items: center;
-  }
-  .tk .te-post .te-l {
-    display: none;
-  }
-}
 .tk {
-  border-radius: 4px;
+  padding: 10px 12px 8px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  transition: border-color 0.2s;
 }
 .tk-wide {
   grid-column: 1 / -1;
 }
+.tk.is-bal {
+  border-color: var(--ok);
+}
+.tk.has-new {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
 .tk-h {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: 18px 1fr 18px;
   align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
+  gap: 6px;
+  padding-bottom: 6px;
   border-bottom: 2px solid var(--rule);
-  background: var(--accent-soft);
+}
+.tk-sd {
+  color: var(--accent-text);
+  font-family: var(--fh);
   font-weight: 700;
+  font-size: 14px;
+}
+.tk-sd:last-child {
+  text-align: right;
 }
 .tk-n {
-  overflow: hidden;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 14px;
   font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
 }
 .tk-n b {
   font-family: var(--fh);
 }
-.tk.has-new .tk-h {
-  background: var(--accent);
-  color: var(--on-accent);
+.tk-badge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+.tk-badge-A {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.tk-badge-P {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+.tk-badge-W {
+  background: var(--bad-bg);
+  color: var(--bad-text);
+}
+.tk-badge-E {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+.tk-badge-X {
+  background: var(--surface-2);
+  color: var(--chip-text);
 }
 .tk-b {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  min-height: 34px;
+  min-height: 44px;
 }
 .tk-c {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 4px 4px 6px;
+  gap: 3px;
+  min-width: 0;
+  padding: 6px 6px 6px 0;
 }
 .tk-c + .tk-c {
+  padding: 6px 0 6px 6px;
   border-left: 2px solid var(--rule);
+}
+.tk-f {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 5px 0 4px;
+  border-top: 1.5px solid var(--rule);
+  border-bottom: 3px double var(--line-strong);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.tk-f span {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 6px 0 2px;
+}
+.tk-f span + span {
+  padding: 0 2px 0 8px;
+}
+.tk-f i {
+  color: var(--mut);
+  font-style: normal;
+  font-weight: 600;
+}
+.tk.is-bal .tk-f {
+  border-bottom-color: var(--ok);
+  color: var(--ok-text);
 }
 
 /* Einstellungen */
@@ -4108,4 +4157,75 @@ ul.plain li + li {
 .a4-pin-live .a4-pin-q {
   -webkit-line-clamp: 5;
   line-clamp: 5;
+}
+
+/* T-Konten: zwei Teile je Geschaeftsfall (Buchungssatz bilden, dann eintragen) */
+.a4-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.a4-parts li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 5px 6px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--chip-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.a4-parts li b {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+}
+.a4-parts li.is-cur {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.a4-parts li.is-done {
+  background: var(--ok);
+  color: var(--on-accent);
+}
+.a4-booked {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0;
+}
+.a4-ctx-sub {
+  color: var(--mut);
+}
+.a4-intro {
+  margin: -4px 0 6px;
+  line-height: 1.5;
+}
+.a4-group + .a4-group {
+  margin-top: 6px;
+}
+.sub-title {
+  margin: 18px 0 8px;
+  color: var(--mut);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.a4-group .topic-sub {
+  display: block;
+  margin: -2px 0 8px;
+  color: var(--mut);
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: left;
 }

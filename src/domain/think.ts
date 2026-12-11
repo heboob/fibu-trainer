@@ -136,12 +136,12 @@ export function thinkOpening(t: A4Task): Thought[] {
     { kind: 'think', t: 'Die Regel: Aktivkonten (Vermögen) beginnen im Soll, Passivkonten (Eigenkapital und Schulden) im Haben – spiegelverkehrt zur Bilanz.' },
   ];
   for (const a of t.acc) {
-    if (!a.s) continue;
+    if (!a.s || a.pre) continue;
     const typ = KONTOWORT[ACC[a.k]?.type ?? ''] ?? 'Konto';
     out.push({ kind: 'post', t: `${short(a.k)} ist ein ${typ} – Anfangsbestand ${E(a.v)} ins ${SIDE[a.s]}.`, k: a.k, side: a.s, v: a.v });
   }
-  const s = t.acc.filter((a) => a.s === 'S').reduce((x, a) => x + a.v, 0);
-  const h = t.acc.filter((a) => a.s === 'H').reduce((x, a) => x + a.v, 0);
+  const s = t.acc.filter((a) => a.s === 'S' && !a.pre).reduce((x, a) => x + a.v, 0);
+  const h = t.acc.filter((a) => a.s === 'H' && !a.pre).reduce((x, a) => x + a.v, 0);
   out.push({ kind: 'check', t: `Soll ${E(s)} und Haben ${E(h)} – ${near(s, h) ? 'gleich groß, die Eröffnung stimmt.' : 'Achtung, das geht nicht auf.'}` });
   return out;
 }
@@ -156,7 +156,7 @@ export function thinkStep(t: A4Task, i: number, given: boolean, q: string): Thou
   const skonto = skm ? parseFloat(skm[1].replace(',', '.')) : null;
 
   if (given) {
-    out.push({ kind: 'read', t: `Der Buchungssatz ist vorgegeben. Ich übertrage ihn Zeile für Zeile: Soll-Zeilen auf die Soll-Seite, Haben-Zeilen auf die Haben-Seite.` });
+    out.push({ kind: 'read', t: `Der Buchungssatz steht fest. Jetzt trage ich ihn Zeile für Zeile in die Konten ein: Soll-Zeilen auf die Soll-Seite, Haben-Zeilen auf die Haben-Seite.` });
   } else {
     out.push({ kind: 'read', t: text });
     if (st.ph === 'gf') {
@@ -201,6 +201,6 @@ export function thinkClosing(t: A4Task): Thought[] {
     const side = sbSide(k);
     out.push({ kind: 'post', t: `${short(k)}: Soll ${E(s)}, Haben ${E(h)} – Saldo ${E(v)} ins ${SIDE[side]}.`, k, side, v });
   }
-  out.push({ kind: 'check', t: `Alle Bestandskonten sind ausgeglichen. Gewinn laut GuV: ${E(t.gew)}.` });
+  out.push({ kind: 'check', t: `Alle Bestandskonten sind ausgeglichen.${t.gew != null ? ` Gewinn laut GuV: ${E(t.gew)}.` : ''}` });
   return out;
 }

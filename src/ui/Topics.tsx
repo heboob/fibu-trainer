@@ -2,7 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { UNIT_BY_ID } from '../engine/course';
 import { fromId } from '../engine/exercise';
 import { TOPIC_BY_ID, TOPIC_GROUPS, TOPIC_IDS, labelOf, type Topic } from '../engine/topics';
-import { PRACTICE_TASKS } from '../domain/tkonto';
+import { PRACTICE_TASKS, type A4Task } from '../domain/tkonto';
+
+/** T-Konten-Aufgaben nach Skript-Kapitel gruppiert (Reihenfolge wie im Skript). */
+const A4_GROUPS: [string, A4Task[]][] = [];
+for (const t of PRACTICE_TASKS) {
+  const cat = t.cat ?? 'T-Konten';
+  const g = A4_GROUPS.find(([c]) => c === cat);
+  if (g) g[1].push(t);
+  else A4_GROUPS.push([cat, [t]]);
+}
 import { SOLID_BOX, pickPractice, statsOf, statusOf, useProgress, type A4State, type Stats } from '../store/progress';
 import { Btn, Modal } from './common';
 import { IconBook, IconChevron, IconExternal } from './icons';
@@ -105,40 +114,48 @@ export function TopicsScreen({ onPractice, onOpenA4 }: { onPractice: PracticeFn;
       ))}
 
       <section>
-        <h2 className="sec-title">T-Konten und Abschluss</h2>
-        <div className="topic-list">
-          {PRACTICE_TASKS.map((t) => {
-            const st = p.a4[t.id];
-            const s = a4Stats(st, t.steps.length);
-            return (
-              <button key={t.id} type="button" className="topic" onClick={() => onOpenA4(t.id)}>
-                <span className="topic-h">
-                  <span className="topic-t">{t.t}</span>
-                  <span className="topic-n">{st?.sb ? 'fertig' : st?.pos ? `${st.pos}/${t.steps.length}` : ''}</span>
-                  <IconChevron size={20} className="topic-chev" />
-                </span>
-                <StackBar s={s} />
-                {st?.pos ? (
-                  <div className="counts">
-                    <span className="cnt cnt-ok">{s.ok} richtig</span>
-                    {s.bad > 0 && <span className="cnt cnt-bad">{s.bad} falsch</span>}
-                    {st.sb ? (
-                      <span className={`cnt ${st.sb[0] === st.sb[1] ? 'cnt-ok' : 'cnt-bad'}`}>
-                        SBK {st.sb[0]}/{st.sb[1]}
-                      </span>
+        <h2 className="sec-title">T-Konten</h2>
+        <p className="muted a4-intro">Alle T-Konten-Aufgaben aus dem Skript. Je Geschäftsfall bildest du zuerst den Buchungssatz und trägst ihn dann in die Konten ein.</p>
+        {A4_GROUPS.map(([cat, list]) => (
+          <div key={cat} className="a4-group">
+            <h3 className="sub-title">{cat}</h3>
+            <div className="topic-list">
+              {list.map((t) => {
+                const st = p.a4[t.id];
+                const s = a4Stats(st, t.steps.length);
+                const done = !!st?.sb || (!!st && st.pos >= t.steps.length && !t.sb.length);
+                return (
+                  <button key={t.id} type="button" className="topic" onClick={() => onOpenA4(t.id)}>
+                    <span className="topic-h">
+                      <span className="topic-t">{t.t}</span>
+                      <span className="topic-n">{done ? 'fertig' : st?.pos ? `${st.pos}/${t.steps.length}` : ''}</span>
+                      <IconChevron size={20} className="topic-chev" />
+                    </span>
+                    {t.sub && <span className="topic-sub">{t.sub}</span>}
+                    <StackBar s={s} />
+                    {st?.pos ? (
+                      <div className="counts">
+                        <span className="cnt cnt-ok">{s.ok} richtig</span>
+                        {s.bad > 0 && <span className="cnt cnt-bad">{s.bad} falsch</span>}
+                        {st.sb ? (
+                          <span className={`cnt ${st.sb[0] === st.sb[1] ? 'cnt-ok' : 'cnt-bad'}`}>
+                            SBK {st.sb[0]}/{st.sb[1]}
+                          </span>
+                        ) : (
+                          !done && <span className="cnt cnt-open">{t.steps.length - st.pos} offen</span>
+                        )}
+                      </div>
                     ) : (
-                      <span className="cnt cnt-open">{t.steps.length - st.pos} offen</span>
+                      <div className="counts">
+                        <span className="cnt cnt-open">Noch nicht angefangen · {t.steps.length} Buchungen</span>
+                      </div>
                     )}
-                  </div>
-                ) : (
-                  <div className="counts">
-                    <span className="cnt cnt-open">Noch nicht angefangen · {t.steps.length} Buchungen</span>
-                  </div>
-                )}
-              </button>
-            );
-          })}
-        </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </section>
 
       <section>

@@ -65,6 +65,8 @@ export interface Settings {
   goal: number;
   tview: TView;
   theme: Theme;
+  /** einmalige Umstellung auf T-Konten-Karten (seit dem Umbau nach dem DHBW-Trainer) */
+  tv2?: number;
 }
 
 export interface Progress {
@@ -106,7 +108,7 @@ export function emptyProgress(): Progress {
     err: {},
     tips: {},
     best: 0,
-    settings: { bank: true, goal: 20, tview: 'table', theme: 'system' },
+    settings: { bank: true, goal: 20, tview: 'tkonto', theme: 'system', tv2: 1 },
     a4: {},
     exams: [],
   };
@@ -128,7 +130,7 @@ function load(): Progress {
   const p = {
     ...base,
     ...raw,
-    settings: { ...base.settings, ...(raw.settings ?? {}) },
+    settings: { ...base.settings, ...(raw.settings ?? {}), ...(raw.settings?.tv2 ? {} : { tview: 'tkonto' as TView, tv2: 1 }) },
     a4: raw.a4 ?? {},
     exams: raw.exams ?? [],
   } as Progress;

@@ -1,4 +1,5 @@
 import { ACC, A4T, FULL } from './content';
+import { SKRIPT_TASKS } from './skript';
 import type { Item, Row, Side } from './types';
 
 /** Ein Schritt einer T-Konten-Aufgabe: Geschaeftsfall, Abschlussangabe oder GuV-Abschluss. */
@@ -19,21 +20,37 @@ export interface A4Task {
   ctx: string;
   /** Geschaeftsfaelle als HTML-Liste */
   gf: string;
-  /** Anfangsbestaende: Konto, Seite, Betrag */
-  acc: { k: string; s: Side | ''; v: number }[];
+  /**
+   * Anfangsbestaende: Konto, Seite, Betrag. pre = schon vorhandener Eintrag (z. B. Jahressumme
+   * oder GuV-Posten) mit eigener Beschriftung l – steht von Anfang an im Konto.
+   */
+  acc: { k: string; s: Side | ''; v: number; l?: string; pre?: boolean }[];
   steps: A4Step[];
   /** erwartete Schlussbestaende (SBK) */
   sb: { k: string; v: number }[];
-  /** Gewinn laut GuV */
-  gew: number;
+  /** Gewinn laut GuV (nur wenn die Aufgabe den vollen Erfolg ermittelt) */
+  gew?: number;
   /** Abschlussangaben */
   abl: string[];
+  /** Gruppe in den Themen (Skript-Kapitel) */
+  cat?: string;
+  /** kurze Beschreibung */
+  sub?: string;
 }
 
-export const TASKS: A4Task[] = A4T;
+/** Klausur-Aufgaben (Uebungen, Alt- und Probeklausuren) – auch fuer die Zufallsklausur. */
+export const EXAM_TASKS: A4Task[] = A4T;
+export const TASKS: A4Task[] = [...A4T, ...SKRIPT_TASKS];
 export const TASK_BY_ID: Record<string, A4Task> = Object.fromEntries(TASKS.map((t) => [t.id, t]));
-/** Reine T-Konten-Uebungen fuer die Themen; Alt- und Probeklausuren gibt es im Reiter Klausuren. */
-export const PRACTICE_TASKS: A4Task[] = TASKS.filter((t) => t.t.startsWith('Übungsaufgabe'));
+/** T-Konten in den Themen: alle Skript-Aufgaben und die Uebungsaufgaben auf Klausurniveau (ohne Alt-/Probeklausuren). */
+export const PRACTICE_TASKS: A4Task[] = [
+  ...SKRIPT_TASKS,
+  ...A4T.filter((t) => t.t.startsWith('Übungsaufgabe')).map((t) => ({ ...t, cat: 'Übungsaufgaben auf Klausurniveau' })),
+];
+/** Gibt es Anfangsbestaende zum selbst Eintragen? */
+export const hasEB = (t: A4Task) => t.acc.some((a) => a.s && !a.pre);
+/** Kommt das GuV-Konto in der Aufgabe vor? */
+const usesGuV = (t: A4Task) => t.acc.some((a) => a.k === '8020') || t.steps.some((st) => [...st.S, ...st.H].some(([k]) => k === '8020'));
 
 export const PHASE_NAME: Record<A4Step['ph'] | 'sb', string> = {
   gf: 'Geschäftsfälle',
@@ -75,9 +92,10 @@ export function accountsAt(t: A4Task, upto: number, withAB = true): Record<strin
   const get = (k: string) => (A[k] ??= { k, S: [], H: [] });
   for (const a of t.acc) {
     const acc = get(a.k);
-    if (a.s && withAB) acc[a.s].push({ label: 'AB', v: a.v, step: -1 });
+    if (a.s && a.pre) acc[a.s].push({ label: a.l ?? '', v: a.v, step: -2 });
+    else if (a.s && withAB) acc[a.s].push({ label: 'AB', v: a.v, step: -1 });
   }
-  get('8020');
+  if (usesGuV(t)) get('8020');
   t.steps.slice(0, upto).forEach((st, i) => {
     for (const [k, v] of st.S) get(k).S.push({ label: entryLabel(st, 'S'), v, step: i });
     for (const [k, v] of st.H) get(k).H.push({ label: entryLabel(st, 'H'), v, step: i });
@@ -87,14 +105,14 @@ export function accountsAt(t: A4Task, upto: number, withAB = true): Record<strin
 
 /** Reihenfolge der Konten: wie in der Aufgabe, neue Konten vor der GuV, SBK nicht als eigenes Konto. */
 export function accountOrder(t: A4Task): string[] {
-  const o = t.acc.map((a) => a.k).filter((k) => k !== '8010');
+  const o = [...new Set(t.acc.map((a) => a.k))].filter((k) => k !== '8010' && k !== '8020');
   for (const st of t.steps)
     for (const [k] of [...st.S, ...st.H])
       if (k !== '8010' && !o.includes(k)) {
         const g = o.indexOf('8020');
         o.splice(g < 0 ? o.length : g, 0, k);
       }
-  if (!o.includes('8020')) o.push('8020');
+  if (usesGuV(t) && !o.includes('8020')) o.push('8020');
   return o;
 }
 
@@ -118,7 +136,7 @@ export function stepItem(t: A4Task, i: number): Item {
     ch: 'A4',
     src: t.t,
     q: st.q,
-    ctx: st.ph === 'gf' ? undefined : 'Abschlussangaben:\n' + t.abl.map((x) => '• ' + x).join('\n'),
+    ctx: st.ph === 'gf' || !t.abl.length ? undefined : 'Abschlussangaben:\n' + t.abl.map((x) => '• ' + x).join('\n'),
     ask: st.ph === 'guv' ? 'Mehrere Konten auf einer Seite? Über „+ Zeile“ ergänzen.' : undefined,
     S: st.S,
     H: st.H,
@@ -135,8 +153,8 @@ export function ebItem(t: A4Task): Item {
     ch: 'A4',
     src: t.t,
     q: 'Übertragen Sie die Anfangsbestände in die Konten.',
-    S: t.acc.filter((a) => a.s === 'S').map((a) => [a.k, a.v] as Row),
-    H: t.acc.filter((a) => a.s === 'H').map((a) => [a.k, a.v] as Row),
+    S: t.acc.filter((a) => a.s === 'S' && !a.pre).map((a) => [a.k, a.v] as Row),
+    H: t.acc.filter((a) => a.s === 'H' && !a.pre).map((a) => [a.k, a.v] as Row),
     lv: 0,
   };
 }
@@ -169,5 +187,7 @@ export function isGivenStep(t: A4Task, i: number, seed: number): boolean {
 
 /** Phasen mit Schritt-Indizes. */
 export function phases(t: A4Task): { ph: A4Step['ph']; idx: number[] }[] {
-  return (['gf', 'ab', 'guv'] as const).map((ph) => ({ ph, idx: t.steps.map((s, i) => (s.ph === ph ? i : -1)).filter((i) => i >= 0) }));
+  return (['gf', 'ab', 'guv'] as const)
+    .map((ph) => ({ ph, idx: t.steps.map((s, i) => (s.ph === ph ? i : -1)).filter((i) => i >= 0) }))
+    .filter((x) => x.idx.length > 0);
 }

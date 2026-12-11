@@ -50,6 +50,9 @@ for (const [nr, [name, type, core]] of Object.entries(D.accounts)) {
   ACC[nr] = { nr, name, type, core: !!core };
 }
 
+// Fuer Folie 84/85 (Vermittlungsprovision) – fehlt in den Daten des alten Trainers
+ACC['5410'] ??= { nr: '5410', name: 'Provisionserträge', type: 'E', core: false };
+
 /** Kernkonten (ohne Abschlusskonten) – die Basis fuer Kontoart und Soll/Haben. */
 export const CORE = Object.values(ACC)
   .filter((a) => a.core && a.type !== 'X')

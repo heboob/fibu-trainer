@@ -9,7 +9,9 @@ import type { Row } from '../src/domain/types';
 import { formatAmount, resolveAccount } from '../src/ui/exercises/BookingEditor';
 import { dhbwGrade } from '../src/domain/dhbw';
 import { thinkClosing, thinkOpening, thinkStep } from '../src/domain/think';
-import { PRACTICE_TASKS, TASKS as A4_TASKS, sbSide } from '../src/domain/tkonto';
+import { EXAM_TASKS, PRACTICE_TASKS, TASKS as A4_TASKS, accountsAt, sbSide } from '../src/domain/tkonto';
+import { SKRIPT_TASKS } from '../src/domain/skript';
+import { ACC as ACC_ALL } from '../src/domain/content';
 import { ASK, CTX, LOOSE, PKD_Q, Q } from '../src/data/wording';
 import raw from '../src/data/trainer.json';
 import { A4T, ITEMS, PKD } from '../src/domain/content';
@@ -96,7 +98,7 @@ describe('T-Konten (A4)', () => {
   });
 
   it('nach allen Buchungen ergeben die Salden genau die Schlussbestände', () => {
-    for (const t of TASKS) {
+    for (const t of EXAM_TASKS) {
       const A = accountsAt(t, t.steps.length);
       for (const { k, v } of t.sb) {
         const s = saldoOf(A[k]);
@@ -235,7 +237,7 @@ describe('Zuschauen (Lösungsweg)', () => {
   const posts = (th: { k?: string; side?: string; v?: number }[]) => th.filter((x) => x.k).map((x) => key(x.k!, x.side!, x.v!)).sort();
   it('macht jeden Schritt genau mit den Einträgen der Lösung vor', () => {
     for (const t of A4_TASKS) {
-      expect(posts(thinkOpening(t)), t.id).toEqual(t.acc.filter((a) => a.s).map((a) => key(a.k, a.s, a.v)).sort());
+      expect(posts(thinkOpening(t)), t.id).toEqual(t.acc.filter((a) => a.s && !a.pre).map((a) => key(a.k, a.s, a.v)).sort());
       t.steps.forEach((st, i) => {
         for (const given of [true, false]) {
           const th = thinkStep(t, i, given, st.q);
@@ -427,5 +429,42 @@ describe('Fortschritt', () => {
     const back = await decodeProgress(col.result()!);
     expect(Object.keys(back.cards).length).toBe(ALL_IDS.length);
     console.log(`Realistischer Vollstand: ${frames.length} QR-Codes`);
+  });
+});
+
+describe('Skript-Aufgaben (T-Konten aus dem Skript)', () => {
+  it('17 Aufgaben, alle in den Themen, keine in der Zufallsklausur', () => {
+    expect(SKRIPT_TASKS.length).toBe(17);
+    for (const t of SKRIPT_TASKS) {
+      expect(PRACTICE_TASKS.some((p) => p.id === t.id), t.id).toBe(true);
+      expect(EXAM_TASKS.some((p) => p.id === t.id), t.id).toBe(false);
+    }
+  });
+  it('jede Buchung ist ausgeglichen und nutzt bekannte Konten', () => {
+    for (const t of SKRIPT_TASKS)
+      t.steps.forEach((st, i) => {
+        const s = st.S.reduce((a, [, v]) => a + v, 0);
+        const h = st.H.reduce((a, [, v]) => a + v, 0);
+        expect(Math.abs(s - h), `${t.id}#${i}`).toBeLessThan(0.005);
+        for (const [k] of [...st.S, ...st.H]) expect(ACC_ALL[k], `${t.id}#${i} ${k}`).toBeTruthy();
+      });
+  });
+  it('nach allen Buchungen stimmen die Schlussbestände', () => {
+    for (const t of SKRIPT_TASKS) {
+      const A = accountsAt(t, t.steps.length, true);
+      for (const { k, v } of t.sb) {
+        const a = A[k];
+        const s = a.S.reduce((x, e) => x + e.v, 0);
+        const h = a.H.reduce((x, e) => x + e.v, 0);
+        const side = sbSide(k);
+        // Saldo steht auf der Seite des Schlussbestands
+        expect(Math.abs((side === 'H' ? s - h : h - s) - v), `${t.id} ${k}`).toBeLessThan(0.005);
+      }
+      // GuV-Konto ist nach dem Abschluss ausgeglichen
+      if (t.gew != null) {
+        const g = A['8020'];
+        expect(Math.abs(g.S.reduce((x, e) => x + e.v, 0) - g.H.reduce((x, e) => x + e.v, 0)), t.id).toBeLessThan(0.005);
+      }
+    }
   });
 });

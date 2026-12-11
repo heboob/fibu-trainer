@@ -594,7 +594,7 @@ function ResultItem({ i, x, a, g }: { i: number; x: ExamItem; a: Answer | undefi
         {x.kind === 'a4' && g.a4 && (
           <>
             <p className="explain-sub">
-              {g.a4.m} von {g.a4.n} Einträgen richtig{g.a4.extra ? `, ${g.a4.extra} falsch oder zu viel` : ''}. Gewinn laut Lösung: {eur(TASK_BY_ID[x.task!].gew)} €.
+              {g.a4.m} von {g.a4.n} Einträgen richtig{g.a4.extra ? `, ${g.a4.extra} falsch oder zu viel` : ''}. {TASK_BY_ID[x.task!].gew != null ? `Gewinn laut Lösung: ${eur(TASK_BY_ID[x.task!].gew!)} €.` : ''}
             </p>
             {g.a4.ff > 0 && (
               <div className="rbox rbox-ok">

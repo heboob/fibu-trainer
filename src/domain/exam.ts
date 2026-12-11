@@ -3,7 +3,7 @@ import { BYID, ITEMS, OQ, PKD } from './content';
 import { dhbwGrade, type Grade } from './dhbw';
 import { eur, near, parseNum } from './format';
 import { GFN, GF_ITEMS, gfExplain, gfText, type GF } from './grundfall';
-import { TASK_BY_ID, TASKS, sbSide } from './tkonto';
+import { EXAM_TASKS, TASK_BY_ID, sbSide } from './tkonto';
 import type { Item, Row, Side } from './types';
 
 /** Eine Aufgabe in der Klausur. */
@@ -223,7 +223,7 @@ export function buildExam(defId: string, r: Rand = Math.random): ExamItem[] {
     out.push(...shuffle(bsPool, r).slice(0, 8));
 
     // A4: zufaellige T-Konten-Aufgabe
-    const t = TASKS[Math.floor(r() * TASKS.length)];
+    const t = EXAM_TASKS[Math.floor(r() * EXAM_TASKS.length)];
     out.push({ part: 'A4', kind: 'a4', p: 29, q: t.t, task: t.id });
     return out;
   }
@@ -328,7 +328,7 @@ const asItem = (x: ExamItem): Item => ({ id: 'exam', ch: 'X', src: '', q: x.q, S
 export function a4Solution(taskId: string): { k: string; side: Side; v: number; sbk?: boolean; step?: number }[] {
   const t = TASK_BY_ID[taskId];
   const L: { k: string; side: Side; v: number; sbk?: boolean; step?: number }[] = [];
-  for (const a of t.acc) if (a.s) L.push({ k: a.k, side: a.s, v: a.v, step: -1 });
+  for (const a of t.acc) if (a.s && !a.pre) L.push({ k: a.k, side: a.s, v: a.v, step: -1 });
   t.steps.forEach((st, i) => {
     for (const [k, v] of st.S) L.push({ k, side: 'S', v, step: i });
     for (const [k, v] of st.H) L.push({ k, side: 'H', v, step: i });
