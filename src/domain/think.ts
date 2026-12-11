@@ -6,6 +6,7 @@
 import { humanNote } from '../data/wording';
 import { KONTOWORT, SIDE, why } from './accounts';
 import { ACC } from './content';
+import { counterText } from './gegenkonto';
 import { eur, near } from './format';
 import { accName, accountsAt, sbSide, sum, type A4Task } from './tkonto';
 import type { Row, Side } from './types';
@@ -138,7 +139,7 @@ export function thinkOpening(t: A4Task): Thought[] {
   for (const a of t.acc) {
     if (!a.s || a.pre) continue;
     const typ = KONTOWORT[ACC[a.k]?.type ?? ''] ?? 'Konto';
-    out.push({ kind: 'post', t: `${short(a.k)} ist ein ${typ} – Anfangsbestand ${E(a.v)} ins ${SIDE[a.s]}.`, k: a.k, side: a.s, v: a.v });
+    out.push({ kind: 'post', t: `${short(a.k)} ist ein ${typ} – Anfangsbestand ${E(a.v)} ins ${SIDE[a.s]}, Gegenkonto EBK.`, k: a.k, side: a.s, v: a.v });
   }
   const s = t.acc.filter((a) => a.s === 'S' && !a.pre).reduce((x, a) => x + a.v, 0);
   const h = t.acc.filter((a) => a.s === 'H' && !a.pre).reduce((x, a) => x + a.v, 0);
@@ -177,7 +178,8 @@ export function thinkStep(t: A4Task, i: number, given: boolean, q: string): Thou
     const other = side === 'S' ? H : S;
     const extra = amountNote(k, v, own, other, skonto);
     const why2 = reason(k, side, S, H, closing);
-    const tx = given ? `${short(k)} steht im ${SIDE[side]}: ${E(v)} auf die ${SIDE[side]}-Seite (${why2}).` : `${short(k)}: ${why2} – ${E(v)}${extra}.`;
+    const ct = counterText([...new Set(other.map(([x]) => x).filter((x) => x !== k))]);
+    const tx = given ? `${short(k)} steht im ${SIDE[side]}: ${E(v)} auf die ${SIDE[side]}-Seite (${why2}), Gegenkonto ${ct}.` : `${short(k)}: ${why2} – ${E(v)}${extra}.`;
     out.push({ kind: 'post', t: tx, k, side, v });
   }
 
@@ -199,7 +201,7 @@ export function thinkClosing(t: A4Task): Thought[] {
     const s = sum(a.S);
     const h = sum(a.H);
     const side = sbSide(k);
-    out.push({ kind: 'post', t: `${short(k)}: Soll ${E(s)}, Haben ${E(h)} – Saldo ${E(v)} ins ${SIDE[side]}.`, k, side, v });
+    out.push({ kind: 'post', t: `${short(k)}: Soll ${E(s)}, Haben ${E(h)} – Saldo ${E(v)} ins ${SIDE[side]}, Gegenkonto SBK.`, k, side, v });
   }
   out.push({ kind: 'check', t: `Alle Bestandskonten sind ausgeglichen.${t.gew != null ? ` Gewinn laut GuV: ${E(t.gew)}.` : ''}` });
   return out;

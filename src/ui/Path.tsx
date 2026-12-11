@@ -110,7 +110,7 @@ export function PathScreen({ onStart }: { onStart: (l: Lesson) => void }) {
       })}
       <div className="path-end">
         <p>
-          <b>T-Konten und Abschluss</b> (Klausur A4) findest du unter <b>Themen</b>. Rechnen und Probeklausuren gibt es vorerst im{' '}
+          <b>T-Konten</b> findest du unter <b>Themen</b>, Probe- und Altklausuren mit Note unter <b>Klausuren</b>. Rechnen gibt es vorerst im{' '}
           <a href="./klassisch.html">klassischen Trainer</a>.
         </p>
       </div>

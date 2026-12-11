@@ -207,6 +207,57 @@ strong {
 .c-flame {
   color: var(--flame);
 }
+/* Flamme der Serie flackert: aussen wiegt sie sich, innen zuckt der helle Kern */
+.is-lit {
+  overflow: visible;
+}
+.is-lit .fl-out,
+.is-lit .fl-in {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.is-lit .fl-out {
+  animation: fl-out 1.8s ease-in-out infinite;
+}
+.is-lit .fl-in {
+  animation: fl-in 1.2s ease-in-out infinite;
+}
+@keyframes fl-out {
+  0%,
+  100% {
+    transform: scale(1, 1) skewX(0deg);
+  }
+  25% {
+    transform: scale(0.96, 1.06) skewX(-3deg);
+  }
+  50% {
+    transform: scale(1.03, 0.96) skewX(1deg);
+  }
+  75% {
+    transform: scale(0.97, 1.05) skewX(3deg);
+  }
+}
+@keyframes fl-in {
+  0%,
+  100% {
+    transform: scale(1, 1);
+    opacity: 1;
+  }
+  30% {
+    transform: scale(0.8, 1.18) translateY(-0.4px);
+    opacity: 0.7;
+  }
+  60% {
+    transform: scale(1.08, 0.9);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-lit .fl-out,
+  .is-lit .fl-in {
+    animation: none;
+  }
+}
 .c-gold {
   color: var(--gold);
 }
@@ -1749,9 +1800,12 @@ button.chip-top:hover {
   font-size: 14px;
 }
 .te-l {
+  min-width: 0;
+  overflow: hidden;
   color: var(--mut);
   font-size: 12.5px;
   white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .te-v {
   font-weight: 600;
@@ -1805,6 +1859,43 @@ button.chip-top:hover {
 .te-in.m-ok {
   border-color: var(--ok);
   background: var(--ok-bg);
+}
+/* Eigener Eintrag: oben Gegenkonto (links) und Entfernen, darunter der Betrag */
+.te-edit {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
+  padding: 3px 4px 3px 6px;
+}
+.te-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.te-in input.te-gk {
+  flex: 1 1 auto;
+  padding: 2px 0;
+  border-bottom: 1px dashed var(--line);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+.te-in input.te-gk.is-bad {
+  border-bottom: 2px solid var(--bad);
+  color: var(--bad-text);
+}
+.te-in input.te-amt {
+  padding: 2px 0;
+}
+.te-in input::placeholder {
+  color: var(--faint);
+  font-weight: 500;
+}
+.te-l.is-bad {
+  color: var(--bad-text);
+  text-decoration: line-through;
 }
 .te-in.m-bad {
   border-color: var(--bad);

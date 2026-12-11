@@ -1,4 +1,5 @@
 import { ACC, A4T, FULL } from './content';
+import { counterText } from './gegenkonto';
 import { SKRIPT_TASKS } from './skript';
 import type { Item, Row, Side } from './types';
 
@@ -59,7 +60,7 @@ export const PHASE_NAME: Record<A4Step['ph'] | 'sb', string> = {
   sb: 'Schlussbestände',
 };
 
-/** Ein Eintrag in einem T-Konto. step -1 = Anfangsbestand (EBK). */
+/** Ein Eintrag in einem T-Konto. step -1 = Anfangsbestand (EBK), -2 = schon vorhanden. */
 export interface TEntry {
   label: string;
   v: number;
@@ -75,15 +76,13 @@ export interface TAccount {
 /** Langer Kontoname wie im Kontenrahmen. */
 export const accName = (k: string) => FULL[k] ?? ACC[k]?.name ?? k;
 
-/** Beschriftung eines Eintrags: Nummer des Geschaeftsfalls und Gegenkonto. */
-export function entryLabel(st: A4Step, side: Side): string {
-  const other = side === 'S' ? st.H : st.S;
-  const counter = other.length === 1 ? (other[0][0] === '8020' ? 'GuV' : other[0][0] === '8010' ? 'SBK' : other[0][0]) : other.some((r) => r[0] === '8020') ? 'GuV' : 'div.';
-  if (st.ph === 'gf') {
-    const nr = st.l.replace('Geschäftsfall ', '');
-    return `${nr} ${counter}`;
-  }
-  return counter;
+/** Nummer des Geschaeftsfalls, wie man sie ins Konto schreibt: "1)". */
+const gfNo = (st: A4Step) => `${st.l.match(/\d+/)?.[0] ?? ''})`;
+
+/** Beschriftung eines Eintrags: Nummer des Geschaeftsfalls und Gegenkonto ("1) Bank", "GuV"). */
+export function entryLabel(st: A4Step, side: Side, k: string): string {
+  const counter = counterText([...new Set((side === 'S' ? st.H : st.S).map((r) => r[0]).filter((x) => x !== k))]);
+  return st.ph === 'gf' ? `${gfNo(st)} ${counter}` : counter;
 }
 
 /** Kontenstand nach den ersten `upto` Schritten (withAB = Anfangsbestaende schon eingetragen). */
@@ -93,12 +92,12 @@ export function accountsAt(t: A4Task, upto: number, withAB = true): Record<strin
   for (const a of t.acc) {
     const acc = get(a.k);
     if (a.s && a.pre) acc[a.s].push({ label: a.l ?? '', v: a.v, step: -2 });
-    else if (a.s && withAB) acc[a.s].push({ label: 'AB', v: a.v, step: -1 });
+    else if (a.s && withAB) acc[a.s].push({ label: 'EBK', v: a.v, step: -1 });
   }
   if (usesGuV(t)) get('8020');
   t.steps.slice(0, upto).forEach((st, i) => {
-    for (const [k, v] of st.S) get(k).S.push({ label: entryLabel(st, 'S'), v, step: i });
-    for (const [k, v] of st.H) get(k).H.push({ label: entryLabel(st, 'H'), v, step: i });
+    for (const [k, v] of st.S) get(k).S.push({ label: entryLabel(st, 'S', k), v, step: i });
+    for (const [k, v] of st.H) get(k).H.push({ label: entryLabel(st, 'H', k), v, step: i });
   });
   return A;
 }
@@ -159,11 +158,11 @@ export function ebItem(t: A4Task): Item {
   };
 }
 
-/** Beschriftung, die ein eigener Eintrag bei diesem Schritt bekommt. */
-export function postLabel(t: A4Task, i: number | 'eb'): string {
-  if (i === 'eb') return 'AB';
+/** Fester Teil der Beschriftung eines eigenen Eintrags: die Nummer des Geschaeftsfalls ("1)"). Das Gegenkonto schreibt man selbst. */
+export function postLabel(t: A4Task, i: number | 'eb' | 'sb'): string {
+  if (typeof i !== 'number') return '';
   const st = t.steps[i];
-  return st.ph === 'gf' ? st.l.replace('Geschäftsfall ', '') : '';
+  return st.ph === 'gf' ? gfNo(st) : '';
 }
 
 /** Alle Konten, die in der Aufgabe vorkommen (fuer die Kontenauswahl). */

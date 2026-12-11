@@ -288,7 +288,7 @@ export type Answer =
   | { kind: 'num'; v: string }
   | { kind: 'bs'; S: SlotAns[]; H: SlotAns[]; none?: boolean }
   | { kind: 'afa'; X: string; rows: [string, string][] }
-  | { kind: 'a4'; entries: { k: string; side: Side; amt: string }[] };
+  | { kind: 'a4'; entries: { k: string; side: Side; amt: string; /** Gegenkonto (wird nicht bewertet) */ l?: string }[] };
 
 export const isAnswered = (a: Answer | undefined): boolean => {
   if (!a) return false;

@@ -3,6 +3,7 @@ import { SIDE } from '../domain/accounts';
 import { checkBooking, hintLines, type BookingResult, type HintLine } from '../domain/booking';
 import { ACC, nm } from '../domain/content';
 import { eur, near, parseNum } from '../domain/format';
+import { countersOf, counterText, labelOk } from '../domain/gegenkonto';
 import {
   PHASE_NAME,
   TASK_BY_ID,
@@ -48,6 +49,11 @@ const bookingLine = (S: Row[], H: Row[]) =>
 
 type Mark = 'ok' | 'warn' | 'bad';
 
+/** Hinweis zu einem falschen Gegenkonto. */
+type LabelHint = { k: string; side: Side; t: string };
+
+const LBL_WARN = 'Jeder Eintrag braucht ein Gegenkonto: Schreib dazu, woher der Betrag kommt oder wohin er geht (Kontonummer oder Name).';
+
 /** Umschalter Tabelle (Klausur) / T-Konten (Folie). */
 export function ViewSwitch({ value }: { value: TView }) {
   return (
@@ -67,12 +73,8 @@ export function ViewSwitch({ value }: { value: TView }) {
 }
 
 interface SbMode {
-  vals: Record<string, string>;
-  set: (k: string, v: string) => void;
-  /** nach dem Pruefen: richtig/falsch je Konto */
+  /** nach dem Pruefen: richtig/falsch je Konto (falsch = Loesung daneben zeigen) */
   res: Record<string, boolean> | null;
-  /** beim Vormachen gesperrt */
-  lock?: boolean;
 }
 
 /** Eigener Eintrag in einem Konto (noch nicht geprueft). */
@@ -81,7 +83,10 @@ export interface PostEntry {
   k: string;
   side: Side;
   amt: string;
+  /** fester Teil der Beschriftung (Nummer des Geschaeftsfalls) */
   label: string;
+  /** Gegenkonto, selbst geschrieben ("EBK", "Bank", "SBK" …) */
+  lbl: string;
 }
 
 /** Selbst in die Konten eintragen: "+" an jeder Kontoseite. */
@@ -89,11 +94,16 @@ export interface PostMode {
   entries: PostEntry[];
   add: (k: string, side: Side) => void;
   set: (id: number, amt: string) => void;
+  setLbl: (id: number, lbl: string) => void;
   remove: (id: number) => void;
   marks: Record<number, Mark>;
+  /** Gegenkonto falsch */
+  lmarks?: Record<number, boolean>;
   focusId: number | null;
-  /** beim Vormachen: Eintraege nur anzeigen, nichts bearbeiten */
+  /** Eintraege nur anzeigen, nichts bearbeiten (Vormachen, nach dem Pruefen) */
   readonly?: boolean;
+  /** beim Vormachen: neue Eintraege kurz aufleuchten lassen */
+  live?: boolean;
 }
 
 interface ViewProps {
@@ -113,7 +123,6 @@ interface ViewProps {
 
 type Cell =
   | { kind: 'entry'; e: TEntry }
-  | { kind: 'sbIn'; k: string }
   | { kind: 'sbSol'; v: number }
   | { kind: 'sum'; v: number }
   | { kind: 'post'; e: PostEntry }
@@ -123,7 +132,6 @@ function cellsOf(a: TAccount, side: Side, p: ViewProps, sbv: Record<string, numb
   const cells: Cell[] = a[side].map((e) => ({ kind: 'entry', e }));
   if (p.post) for (const e of p.post.entries) if (e.k === a.k && e.side === side) cells.push({ kind: 'post', e });
   const hasSb = sbv[a.k] != null && sbSide(a.k) === side;
-  if (hasSb && p.sb) cells.push({ kind: 'sbIn', k: a.k });
   // Loesung zeigen: am Ende immer, beim Pruefen nur dort, wo der eigene Wert falsch war
   if (hasSb && (p.showSB || p.sb?.res?.[a.k] === false)) cells.push({ kind: 'sbSol', v: sbv[a.k] });
   if (p.post && !p.post.readonly) cells.push({ kind: 'add', k: a.k, side });
@@ -139,11 +147,13 @@ function closedSum(a: TAccount, p: ViewProps, sbv: Record<string, number>): numb
   return moved && s > 0 && near(s, h) ? s : null;
 }
 
-function CellView({ c, hl, sb, post }: { c: Cell; hl: number | null; sb?: SbMode; post?: PostMode }) {
+function CellView({ c, hl, post }: { c: Cell; hl: number | null; post?: PostMode }) {
   if (c.kind === 'entry')
     return (
       <span className={`te${c.e.step === hl ? ' is-new' : ''}${c.e.step < 0 ? ' is-ab' : ''}`}>
-        <span className="te-l">{c.e.label}</span>
+        <span className="te-l" title={c.e.label}>
+          {c.e.label}
+        </span>
         <span className="te-v">{eur(c.e.v)}</span>
       </span>
     );
@@ -167,55 +177,56 @@ function CellView({ c, hl, sb, post }: { c: Cell; hl: number | null; sb?: SbMode
         <IconPlus size={15} />
       </button>
     );
-  if (c.kind === 'post' && post!.readonly)
+  const m = post!.marks[c.e.id];
+  const lb = !!post!.lmarks?.[c.e.id];
+  if (post!.readonly)
     return (
-      <span className="te te-post is-live">
-        {c.e.label && <span className="te-l">{c.e.label}</span>}
+      <span className={`te te-post${post!.live ? ' is-live' : ''}${m ? ` m-${m}` : ''}`}>
+        <span className={`te-l${lb ? ' is-bad' : ''}`}>{[c.e.label, c.e.lbl].filter(Boolean).join(' ')}</span>
         <span className="te-v">{c.e.amt}</span>
       </span>
     );
-  if (c.kind === 'post') {
-    const m = post!.marks[c.e.id];
-    const v = parseNum(c.e.amt);
-    return (
-      <span className={`te te-in te-post${m ? ` m-${m}` : ''}`}>
+  const v = parseNum(c.e.amt);
+  const what = `${SIDE[c.e.side]} ${c.e.k} ${accName(c.e.k)}`;
+  return (
+    <span className={`te te-in te-post te-edit${m ? ` m-${m}` : ''}`}>
+      <span className="te-row">
         {c.e.label && <span className="te-l">{c.e.label}</span>}
         <input
-          inputMode="decimal"
+          className={`te-gk${lb ? ' is-bad' : ''}`}
           autoComplete="off"
-          placeholder="Betrag"
-          value={c.e.amt}
+          autoCapitalize="off"
+          spellCheck={false}
+          enterKeyHint="next"
+          data-own-enter="1"
+          placeholder="Gegenkonto"
+          value={c.e.lbl}
           autoFocus={c.e.id === post!.focusId}
-          onChange={(e) => post!.set(c.e.id, formatAmount(e.target.value))}
-          onBlur={() => {
-            if (!Number.isNaN(v) && c.e.amt.trim()) post!.set(c.e.id, eur(v));
+          onChange={(e) => post!.setLbl(c.e.id, e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            e.currentTarget.closest('.te-edit')?.querySelector<HTMLInputElement>('.te-amt')?.focus();
           }}
-          aria-label={`Betrag ${SIDE[c.e.side]} ${c.e.k} ${accName(c.e.k)}`}
+          aria-label={`Gegenkonto ${what}`}
         />
         <button type="button" className="te-x" onClick={() => post!.remove(c.e.id)} aria-label="Eintrag entfernen">
           <IconX size={13} />
         </button>
       </span>
-    );
-  }
-  const r = sb!.res?.[c.k];
-  return (
-    <label className={`te te-in${r === true ? ' m-ok' : r === false ? ' m-bad' : ''}`}>
-      <span className="te-l">SBK</span>
       <input
+        className="te-amt"
         inputMode="decimal"
         autoComplete="off"
-        placeholder="Saldo"
-        value={sb!.vals[c.k] ?? ''}
-        disabled={!!sb!.res || sb!.lock}
-        onChange={(e) => sb!.set(c.k, formatAmount(e.target.value))}
-        onBlur={(e) => {
-          const v = parseNum(e.target.value);
-          if (!Number.isNaN(v)) sb!.set(c.k, eur(v));
+        placeholder="Betrag"
+        value={c.e.amt}
+        onChange={(e) => post!.set(c.e.id, formatAmount(e.target.value))}
+        onBlur={() => {
+          if (!Number.isNaN(v) && c.e.amt.trim()) post!.set(c.e.id, eur(v));
         }}
-        aria-label={`Schlussbestand ${c.k} ${accName(c.k)}`}
+        aria-label={`Betrag ${what}`}
       />
-    </label>
+    </span>
   );
 }
 
@@ -249,8 +260,8 @@ function TableView(p: ViewProps) {
             </tr>
             {Array.from({ length: n }, (_, i) => (
               <tr key={i}>
-                <td>{S[i] && <CellView c={S[i]} hl={p.hl} sb={p.sb} post={p.post} />}</td>
-                <td>{H[i] && <CellView c={H[i]} hl={p.hl} sb={p.sb} post={p.post} />}</td>
+                <td>{S[i] && <CellView c={S[i]} hl={p.hl} post={p.post} />}</td>
+                <td>{H[i] && <CellView c={H[i]} hl={p.hl} post={p.post} />}</td>
               </tr>
             ))}
             {total != null && (
@@ -281,10 +292,9 @@ function TGridView(p: ViewProps) {
   const sbv = useMemo(() => Object.fromEntries(p.task.sb.map((x) => [x.k, x.v])), [p.task]);
   const amount = (c: Cell, cells: Cell[]): number => {
     if (c.kind === 'entry') return c.e.v;
-    if (c.kind === 'post') return parseNum(c.e.amt) || 0;
-    if (c.kind === 'sbSol') return c.v;
     // eigener (falscher) Schlussbestand zaehlt nicht, wenn die Loesung daneben steht
-    if (c.kind === 'sbIn') return cells.some((x) => x.kind === 'sbSol') ? 0 : parseNum(p.sb?.vals[c.k] ?? '') || 0;
+    if (c.kind === 'post') return cells.some((x) => x.kind === 'sbSol') ? 0 : parseNum(c.e.amt) || 0;
+    if (c.kind === 'sbSol') return c.v;
     return 0;
   };
   return (
@@ -311,7 +321,7 @@ function TGridView(p: ViewProps) {
               {(['S', 'H'] as const).map((side) => (
                 <div key={side} className="tk-c">
                   {(side === 'S' ? S : H).map((c, i) => (
-                    <CellView key={c.kind === 'post' ? `p${c.e.id}` : i} c={c} hl={p.hl} sb={p.sb} post={p.post} />
+                    <CellView key={c.kind === 'post' ? `p${c.e.id}` : i} c={c} hl={p.hl} post={p.post} />
                   ))}
                 </div>
               ))}
@@ -439,11 +449,15 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
   const nextId = useRef(1);
   const [tries, setTries] = useState(0);
   const [warn, setWarn] = useState<string | null>(null);
-  const [hint, setHint] = useState<{ msg: string; lines: HintLine[] } | null>(null);
+  const [hint, setHint] = useState<{ msg: string; lines: HintLine[]; lbl?: LabelHint[] } | null>(null);
   const [marks, setMarks] = useState<Record<number, Mark>>({});
+  const [lmarks, setLmarks] = useState<Record<number, boolean>>({});
   const [final, setFinal] = useState<Final | null>(null);
-  const [sbVals, setSbVals] = useState<Record<string, string>>({});
   const [sbRes, setSbRes] = useState<Record<string, boolean> | null>(null);
+  // Schlussbestaende: ein Tipp-Durchgang, gewertet wird der erste Versuch
+  const [sbTries, setSbTries] = useState(0);
+  const sbFirst = useRef(0);
+  const [sbHint, setSbHint] = useState<{ msg: string; lines: string[] } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [watch, setWatch] = useState<(Watch & { target: WatchTarget }) | null>(null);
   const [autoWatch, setAutoWatch] = useState(false);
@@ -467,7 +481,9 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
   const phase: 'eb' | 'steps' | 'sb' | 'done' = !ebDone ? 'eb' : st.pos < N ? 'steps' : !withSB || (st.sb && !sbRes) ? 'done' : 'sb';
   const item = phase === 'eb' ? ebItem(task) : phase === 'steps' ? stepItem(task, st.pos) : null;
   const booking = phase === 'steps' && sub === 'book';
-  const label = phase === 'eb' ? 'AB' : phase === 'steps' ? postLabel(task, st.pos) : '';
+  const label = phase === 'steps' ? postLabel(task, st.pos) : '';
+  /** Schritt fuer die Gegenkonten der eigenen Eintraege */
+  const stepKey: number | 'eb' | 'sb' = phase === 'eb' ? 'eb' : phase === 'sb' ? 'sb' : st.pos;
   const withAB = ebDone || (phase === 'eb' && !!final);
   const posted = phase === 'steps' ? st.pos + (final ? 1 : 0) : phase === 'eb' ? 0 : N;
   const hl = final ? (phase === 'eb' ? -1 : st.pos) : null;
@@ -504,6 +520,7 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
     setWarn(null);
     setHint(null);
     setMarks({});
+    setLmarks({});
     setFinal(null);
     setSub('book');
     setRows(emptyRows(2));
@@ -512,24 +529,33 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
   };
 
   const watching = !!watch && !watch.done;
+  const sbLocked = phase === 'sb' && !!sbRes;
   const post: PostMode | undefined =
-    item && !final && !booking
+    (item && !final && !booking) || phase === 'sb'
       ? {
           entries: pending,
-          focusId: watching ? null : focusId,
+          focusId: watching || sbLocked ? null : focusId,
           marks,
-          readonly: watching,
+          lmarks,
+          readonly: watching || sbLocked,
+          live: watching,
           add: (k, side) => {
             const id = nextId.current++;
-            setPending((x) => [...x, { id, k, side, amt: '', label }]);
+            setPending((x) => [...x, { id, k, side, amt: '', label, lbl: '' }]);
             setFocusId(id);
             setMarks({});
+            setLmarks({});
             setWarn(null);
           },
           set: (id, amt) => setPending((x) => x.map((e) => (e.id === id ? { ...e, amt } : e))),
+          setLbl: (id, lbl) => {
+            setPending((x) => x.map((e) => (e.id === id ? { ...e, lbl } : e)));
+            setLmarks((m) => (m[id] ? { ...m, [id]: false } : m));
+          },
           remove: (id) => {
             setPending((x) => x.filter((e) => e.id !== id));
             setMarks({});
+            setLmarks({});
           },
         }
       : undefined;
@@ -592,6 +618,7 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
     setWarn(null);
     setPending([]);
     setMarks({});
+    setLmarks({});
     if (!ok) navigator.vibrate?.(40);
   };
 
@@ -599,25 +626,45 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
     if (!item || final) return;
     if (!pending.length) return setWarn('Trag die Buchung in die Konten ein: Tippe beim richtigen Konto in der Soll- oder Haben-Spalte auf „+“.');
     if (pending.some((e) => Number.isNaN(parseNum(e.amt)))) return setWarn('Jeder Eintrag braucht einen Betrag.');
+    if (pending.some((e) => !e.lbl.trim())) return setWarn(LBL_WARN);
     const sE = pending.filter((e) => e.side === 'S');
     const hE = pending.filter((e) => e.side === 'H');
     const toRows = (l: PostEntry[]): Row[] => l.map((e) => [e.k, parseNum(e.amt)]);
     const res = checkBooking(item, toRows(sE), toRows(hE));
-    if (!res.ok && tries === 0) {
+    // Gegenkonto nur bei Eintraegen pruefen, deren Konto und Seite stimmen
+    const inSol = (e: PostEntry) => (e.side === 'S' ? item.S : item.H).some(([k]) => k === e.k);
+    const badL = pending.filter((e) => inSol(e) && !labelOk(e.lbl, countersOf(task, stepKey, e.k, e.side)));
+    const ok = res.ok && !badL.length;
+    if (!ok && tries === 0) {
       setTries(1);
-      const lines = hintLines(item, res.rows);
-      setHint({ msg: phase === 'eb' ? 'Noch nicht alle Anfangsbestände stimmen – vergleich deine Einträge mit der Liste.' : 'Die Einträge passen noch nicht zum Buchungssatz.', lines });
+      const lines = res.ok ? [] : hintLines(item, res.rows);
+      const tip = phase === 'eb' ? 'Woher kommen die Anfangsbestände?' : 'Welches Konto steht im Buchungssatz auf der anderen Seite?';
+      setHint({
+        msg: res.ok
+          ? 'Die Beträge stimmen – aber nicht jedes Gegenkonto.'
+          : phase === 'eb'
+            ? 'Noch nicht alle Anfangsbestände stimmen – vergleich deine Einträge mit der Aufgabe.'
+            : 'Die Einträge passen noch nicht zum Buchungssatz.',
+        lines,
+        lbl: badL.map((e) => ({ k: e.k, side: e.side, t: `„${e.lbl.trim()}“ passt als Gegenkonto nicht. ${tip}` })),
+      });
       const m: Record<number, Mark> = {};
       for (const l of lines) {
         if (!l.ui) continue;
         const e = (l.ui.side === 'S' ? sE : hE)[l.ui.i];
         if (e) m[e.id] = l.st === 'ok' ? 'ok' : l.st === 'bad' ? 'bad' : 'warn';
       }
+      const lm: Record<number, boolean> = {};
+      for (const e of badL) {
+        lm[e.id] = true;
+        if (!m[e.id] || m[e.id] === 'ok') m[e.id] = 'warn';
+      }
       setMarks(m);
+      setLmarks(lm);
       navigator.vibrate?.(40);
       return;
     }
-    finish(res, res.ok);
+    finish(res, ok);
   };
 
   const skip = () => finish(null, false, true);
@@ -641,19 +688,84 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
     }
   };
 
+  /** Loesung der Schlussbestaende als eigene Eintraege (Zuschauen). */
+  const sbSolution = (): PostEntry[] => task.sb.map(({ k, v }) => ({ id: nextId.current++, k, side: sbSide(k), amt: eur(v), label: '', lbl: 'SBK' }));
+
   const checkSB = (mode: 'check' | 'skip' | 'watch' = 'check') => {
-    const res: Record<string, boolean> = {};
-    let ok = 0;
-    for (const { k, v } of task.sb) {
-      const u = parseNum(sbVals[k] ?? '');
-      res[k] = mode === 'watch' || (mode === 'check' && near(u, v));
-      if (mode === 'check' && res[k]) ok++;
+    const n = task.sb.length;
+    setWarn(null);
+    if (mode === 'check') {
+      if (!pending.length) return setWarn('Trag die Schlussbestände ein: beim Bestandskonto auf der richtigen Seite auf „+“ tippen, Gegenkonto und Saldo schreiben.');
+      if (pending.some((e) => Number.isNaN(parseNum(e.amt)))) return setWarn('Jeder Eintrag braucht einen Betrag.');
+      if (pending.some((e) => !e.lbl.trim())) return setWarn(LBL_WARN);
+      const res: Record<string, boolean> = {};
+      const m: Record<number, Mark> = {};
+      const lm: Record<number, boolean> = {};
+      let lblWrong = 0;
+      for (const { k, v } of task.sb) {
+        const mine = pending.filter((e) => e.k === k);
+        const one = mine.length === 1 ? mine[0] : null;
+        const amtOk = !!one && one.side === sbSide(k) && near(parseNum(one.amt), v);
+        const lOk = !!one && labelOk(one.lbl, ['8010']);
+        res[k] = amtOk && lOk;
+        if (amtOk && !lOk) lblWrong++;
+        for (const e of mine) {
+          m[e.id] = res[k] ? 'ok' : amtOk ? 'warn' : 'bad';
+          if (amtOk && !lOk) lm[e.id] = true;
+        }
+      }
+      // Eintraege in Konten ohne Schlussbestand (z. B. schon abgeschlossene Erfolgskonten)
+      const extra = pending.filter((e) => !(e.id in m));
+      for (const e of extra) m[e.id] = 'bad';
+      const ok = Object.values(res).filter(Boolean).length;
+      if (sbTries === 0) sbFirst.current = ok;
+      setMarks(m);
+      setLmarks(lm);
+      if ((ok < n || extra.length) && sbTries === 0) {
+        setSbTries(1);
+        const missing = task.sb.filter((x) => !pending.some((e) => e.k === x.k)).length;
+        const red = Object.values(m).filter((x) => x === 'bad').length;
+        const lines = [
+          missing ? `Bei ${missing} ${missing === 1 ? 'Bestandskonto fehlt' : 'Bestandskonten fehlt'} der Schlussbestand noch.` : '',
+          red ? 'Rot: falscher Betrag, falsche Seite – oder dieses Konto bekommt hier keinen Schlussbestand.' : '',
+          lblWrong ? 'Gelb: Der Saldo stimmt, das Gegenkonto nicht. Wohin geht der Saldo eines Bestandskontos?' : '',
+        ].filter(Boolean);
+        setSbHint({ msg: `${ok} von ${n} Schlussbeständen stimmen.`, lines });
+        navigator.vibrate?.(40);
+        return;
+      }
+      setSbHint(null);
+      setSbWatched(false);
+      setSbRes(res);
+      a4SetSB(taskId, [sbFirst.current, n]);
+      completeLesson(null, sbFirst.current / n, 10);
+      if (ok < n) navigator.vibrate?.(40);
+      return;
     }
-    if (mode === 'watch') setSbVals(Object.fromEntries(task.sb.map((x) => [x.k, eur(x.v)])));
+    // Loesung oder Vorgemacht
+    const first = sbTries ? sbFirst.current : 0;
+    if (mode === 'watch') {
+      const sol = sbSolution();
+      setPending(sol);
+      setMarks(Object.fromEntries(sol.map((e) => [e.id, 'ok' as Mark])));
+    } else {
+      setPending([]);
+      setMarks({});
+    }
+    setLmarks({});
+    setSbHint(null);
     setSbWatched(mode === 'watch');
-    setSbRes(res);
-    a4SetSB(taskId, [ok, task.sb.length]);
-    completeLesson(null, ok / task.sb.length, 10);
+    setSbRes(Object.fromEntries(task.sb.map((x) => [x.k, mode === 'watch'])));
+    a4SetSB(taskId, [first, n]);
+    completeLesson(null, first / n, 10);
+  };
+
+  /** Ergebnis der Schlussbestaende gelesen: Aufgabe fertig. */
+  const finishSB = () => {
+    setSbRes(null);
+    setPending([]);
+    setMarks({});
+    setLmarks({});
   };
 
   // ---------- Zuschauen ----------
@@ -691,11 +803,9 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
       if (scroll) requestAnimationFrame(() => ref.current?.querySelector('.a4-step .bk')?.scrollIntoView({ block: 'nearest', behavior: reduceMotion() ? 'auto' : 'smooth' }));
       return;
     }
-    if (target === 'sb') setSbVals((o) => ({ ...o, [k]: eur(v) }));
-    else {
-      const id = nextId.current++;
-      setPending((l) => [...l, { id, k, side, amt: eur(v), label }]);
-    }
+    const id = nextId.current++;
+    const lbl = target === 'sb' ? 'SBK' : counterText(countersOf(task, stepKey, k, side));
+    setPending((l) => [...l, { id, k, side, amt: eur(v), label, lbl }]);
     if (scroll) requestAnimationFrame(() => scrollToAcc(k));
   };
 
@@ -707,16 +817,15 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
     if (!th || !target) return;
     if (booking && tries === 0) a4First(taskId, st.pos, false, 'Lösung angesehen');
     setMarks({});
+    setLmarks({});
     setHint(null);
+    setSbHint(null);
     setWarn(null);
     if (target === 'book') {
       setRows(emptyRows(2));
       setBookMarks({});
     } else setPending([]);
-    if (target === 'sb') {
-      setSbVals({});
-      setSbRes(null);
-    }
+    if (target === 'sb') setSbRes(null);
     setWatch({ th, shown: 0, done: false, target });
     // Lösungsweg ins Bild holen (am Handy liegt er unter der Aufgabe)
     requestAnimationFrame(() => ref.current?.querySelector('.think')?.scrollIntoView({ block: 'start', behavior: reduceMotion() ? 'auto' : 'smooth' }));
@@ -751,7 +860,6 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
     setWatch(null);
     if (t === 'book') setRows(emptyRows(2));
     else setPending([]);
-    if (t === 'sb') setSbVals({});
   };
 
   // Abspielen: naechster Gedanke nach einer Lesepause, die zur Laenge des vorigen passt
@@ -784,8 +892,9 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
   const restart = () => {
     a4Reset(taskId);
     resetStep();
-    setSbVals({});
     setSbRes(null);
+    setSbTries(0);
+    setSbHint(null);
     setSbWatched(false);
     setConfirmReset(false);
   };
@@ -801,13 +910,14 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
   }, [gfCur, gfDone]);
 
   const phs = phases(task);
-  const sbMode: SbMode | undefined = phase === 'sb' ? { vals: sbVals, set: (k, v) => setSbVals((x) => ({ ...x, [k]: v })), res: sbRes, lock: watching } : undefined;
+  const sbMode: SbMode | undefined = phase === 'sb' ? { res: sbRes } : undefined;
   const sbOk = sbRes ? Object.values(sbRes).filter(Boolean).length : 0;
   const stepCount = (withEB ? 1 : 0) + N + (withSB ? 1 : 0);
   const doneCount = (withEB && ebDone ? 1 : 0) + posted + (st.sb ? 1 : 0) + (phase === 'eb' && final ? 1 : 0);
   const stepNo = (withEB ? 2 : 1) + st.pos;
   const stepTotal = (withEB ? 1 : 0) + N;
   const ebEntries = task.acc.filter((a) => a.s && !a.pre);
+  const preEntries = task.acc.filter((a) => a.s && a.pre);
   const footWatch = watching ? <Footer status="idle" primary={{ label: 'Alles zeigen', onClick: showAll }} secondary={[{ label: 'Selbst weitermachen', onClick: stopWatch }]} /> : null;
 
   return (
@@ -842,9 +952,28 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
           <div className="a4-main">
             <details className="task-ctx a4-task" open={showTask} onToggle={(e) => setShowTask(e.currentTarget.open)}>
               <summary className="task-l">
-                <span>Aufgabe{task.gf ? ': Geschäftsfälle' : ''}{task.abl.length ? (task.gf ? ' und Abschlussangaben' : ': Abschlussangaben') : ''}</span>
+                <span>Aufgabenstellung</span>
               </summary>
               <p>{task.ctx}</p>
+              {ebEntries.length > 0 && (
+                <>
+                  <div className="a4-sub">Anfangsbestände</div>
+                  <OpeningTable task={task} />
+                </>
+              )}
+              {preEntries.length > 0 && (
+                <>
+                  <div className="a4-sub">Steht schon in den Konten</div>
+                  <ul className="a4-abl">
+                    {preEntries.map((a) => (
+                      <li key={`${a.k}${a.s}`}>
+                        <b>{a.k}</b> {accName(a.k)}: {a.l ? `${a.l} ` : ''}
+                        {eur(a.v)} € im {SIDE[a.s as Side]}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
               {task.gf && (
                 <>
                   <div className="a4-sub">Geschäftsfälle</div>
@@ -885,8 +1014,7 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
 
                 {phase === 'eb' ? (
                   <>
-                    <p className="q-text">Übertrag die Anfangsbestände in die Konten – wie in der Klausur.</p>
-                    <OpeningTable task={task} />
+                    <p className="q-text">Übertrag die Anfangsbestände aus der Aufgabenstellung in die Konten – mit Gegenkonto, wie in der Klausur.</p>
                   </>
                 ) : (
                   <>
@@ -932,7 +1060,7 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
                 {!final && !watching && !booking && (
                   <div className="a4-how">
                     <span>
-                      Trag {phase === 'eb' ? 'die Beträge' : 'jede Zeile des Buchungssatzes'} in die Konten ein: beim Konto in der Soll- oder Haben-Spalte auf <b>+</b> tippen, Betrag eingeben.
+                      Trag {phase === 'eb' ? 'die Beträge' : 'jede Zeile des Buchungssatzes'} in die Konten ein: beim Konto in der Soll- oder Haben-Spalte auf <b>+</b> tippen, Gegenkonto und Betrag schreiben.
                     </span>
                     <Btn variant="ghost" small className="a4-jump" onClick={() => accRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
                       Zu den Konten
@@ -954,11 +1082,14 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
                       <div className="rbox-t">{hint.msg || 'Noch nicht ganz.'}</div>
                     </ResultBox>
                     <CheckList
-                      items={hint.lines.map((l) =>
-                        l.st === 'miss'
-                          ? { st: 'bad', label: 'Fehlt', title: booking ? 'Noch ein Konto' : 'Noch ein Eintrag', side: SIDE[l.side], text: l.t }
-                          : { st: l.st, title: nm(l.k!), side: SIDE[l.side], text: l.st === 'ok' ? '' : l.t },
-                      )}
+                      items={[
+                        ...hint.lines.map((l) =>
+                          l.st === 'miss'
+                            ? { st: 'bad' as const, label: 'Fehlt', title: booking ? 'Noch ein Konto' : 'Noch ein Eintrag', side: SIDE[l.side], text: l.t }
+                            : { st: l.st, title: nm(l.k!), side: SIDE[l.side], text: l.st === 'ok' ? '' : l.t },
+                        ),
+                        ...(hint.lbl ?? []).map((l) => ({ st: 'warn' as const, label: 'Gegenkonto', title: nm(l.k), side: SIDE[l.side], text: l.t })),
+                      ]}
                     />
                     <p className="fb-x">{booking ? 'Korrigier deinen Buchungssatz und prüf nochmal.' : 'Korrigier deine Einträge in den Konten und prüf nochmal.'}</p>
                   </Reveal>
@@ -994,9 +1125,29 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
                 <div className="a4-step-row">
                   <span className="a4-step-h">Letzter Schritt · Schlussbestände</span>
                 </div>
-                <p className="q-text">Schließ die Bestandskonten ab: Trag in jedes Bestandskonto den Saldo ein, der ins Schlussbilanzkonto (SBK) geht.</p>
-                <div className="ask">Saldo = größere Seite minus kleinere Seite. Aktivkonten: Saldo im Haben, Passivkonten: im Soll.</div>
+                <p className="q-text">Schließ die Bestandskonten ab: Trag in jedes Bestandskonto den Saldo ein – auf der richtigen Seite und mit Gegenkonto.</p>
+                <div className="ask">Saldo = größere Seite minus kleinere Seite. Er kommt auf die kleinere Seite, damit das Konto aufgeht.</div>
                 {watch && <ThinkPanel w={watch} onAll={showAll} />}
+                {warn && !sbRes && (
+                  <div className="fb-block" role="status">
+                    <ResultBox tone="warn">
+                      <div className="rbox-t">{warn}</div>
+                    </ResultBox>
+                  </div>
+                )}
+                {sbHint && !sbRes && (
+                  <Reveal className="fb-block" role="status">
+                    <ResultBox tone="bad">
+                      <div className="rbox-t">{sbHint.msg}</div>
+                    </ResultBox>
+                    {sbHint.lines.map((x) => (
+                      <p key={x} className="fb-x">
+                        {x}
+                      </p>
+                    ))}
+                    <p className="fb-x">Korrigier deine Einträge in den Konten und prüf nochmal.</p>
+                  </Reveal>
+                )}
                 {sbRes && sbWatched && (
                   <div className="rbox rbox-warn">
                     <div className="rbox-t">Vorgemacht – alle Schlussbestände stehen jetzt in den Konten.</div>
@@ -1011,7 +1162,7 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
                     <p className="rbox-p">
                       {sbOk === task.sb.length
                         ? `Alle Bestandskonten sind abgeschlossen.${task.gew != null ? ` Gewinn laut GuV: ${eur(task.gew)} €.` : ''}`
-                        : 'Rot markierte Werte stimmen nicht – die richtigen stehen jetzt in den Konten (SBK). Prüf, ob alle Abschlussbuchungen im Konto stehen.'}
+                        : 'Rot oder gelb markierte Einträge stimmen nicht – die richtigen Schlussbestände stehen jetzt grün daneben (SBK).'}
                     </p>
                   </div>
                 )}
@@ -1078,7 +1229,7 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
               {phase === 'sb' && !sbRes && !watching && (
                 <div className="a4-pin-task">
                   <span className="a4-pin-l">Schlussbestände</span>
-                  <span className="a4-pin-q">Saldo jedes Bestandskontos ins grün umrandete Feld eintragen.</span>
+                  <span className="a4-pin-q">Saldo jedes Bestandskontos eintragen: auf der richtigen Seite „+“, Gegenkonto und Betrag.</span>
                 </div>
               )}
             </div>
@@ -1135,10 +1286,10 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
       {phase === 'sb' && footWatch}
       {phase === 'sb' && !watching && (
         <Footer
-          status={sbRes ? (sbWatched ? 'skip' : sbOk === task.sb.length ? 'ok' : 'bad') : 'idle'}
-          title={sbRes ? (sbWatched ? 'Vorgemacht' : sbOk === task.sb.length ? 'Alles richtig!' : 'Nicht ganz') : undefined}
+          status={sbRes ? (sbWatched ? 'skip' : sbOk === task.sb.length ? (sbTries ? 'okTip' : 'ok') : 'bad') : 'idle'}
+          title={sbRes ? (sbWatched ? 'Vorgemacht' : sbOk === task.sb.length ? (sbTries ? 'Richtig mit Tipp' : 'Alles richtig!') : 'Nicht ganz') : undefined}
           sub={sbRes && !sbWatched ? `${sbOk} von ${task.sb.length} Schlussbeständen` : undefined}
-          primary={sbRes ? { label: 'Fertig', onClick: () => setSbRes(null) } : { label: 'Prüfen', onClick: () => checkSB() }}
+          primary={sbRes ? { label: 'Fertig', onClick: finishSB } : { label: sbTries ? 'Nochmal prüfen' : 'Prüfen', onClick: () => checkSB() }}
           secondary={
             sbRes
               ? []

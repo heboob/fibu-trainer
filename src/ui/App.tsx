@@ -73,7 +73,7 @@ export function App() {
           </div>
           <div className="chips-top">
             <span className={`chip-top${streak.today ? ' c-flame' : ' is-dim'}`} title={`${streak.days} Tage Serie`}>
-              <IconFlame size={22} />
+              <IconFlame size={22} className={streak.days ? 'is-lit' : undefined} />
               {streak.days}
             </span>
             <span className={`chip-top${today >= goal ? ' c-gold' : ' c-accent'}`} title="XP heute / Tagesziel">
@@ -103,7 +103,7 @@ export function App() {
       <aside className="rail" aria-label="Dein Tag">
         <div className="rail-card">
           <div className="rail-row">
-            <IconFlame size={34} className={streak.today ? 'c-flame' : 'c-faint'} />
+            <IconFlame size={34} className={`${streak.today ? 'c-flame' : 'c-faint'}${streak.days ? ' is-lit' : ''}`} />
             <div>
               <b className="rail-big">{streak.days} {streak.days === 1 ? 'Tag' : 'Tage'}</b>
               <span className="rail-s">{streak.today ? 'Serie für heute gesichert.' : streak.days ? 'Lern heute, damit deine Serie hält.' : 'Mach eine Lektion, um eine Serie zu starten.'}</span>

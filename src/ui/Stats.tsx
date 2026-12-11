@@ -27,7 +27,7 @@ export function StatsScreen() {
 
       <div className="stat-grid">
         <div className="stat">
-          <IconFlame size={28} className="c-flame" />
+          <IconFlame size={28} className={`c-flame${s.days ? ' is-lit' : ''}`} />
           <div><b>{s.days}</b><span>{s.days === 1 ? 'Tag' : 'Tage'} Serie</span></div>
         </div>
         <div className="stat">

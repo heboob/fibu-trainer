@@ -106,7 +106,7 @@ export function KlausurenScreen({ onOpen }: { onOpen: () => void }) {
                 <span>
                   <b>{EXAM_BY_ID[e.def]?.t ?? e.def}</b>
                   <small>
-                    {dateText(e.ts)} · {p1(e.pts)} von {e.max} Punkten
+                    {dateText(e.ts)} · {p1(e.pts)} von {e.max} Punkten · {parseFloat(e.grade.replace(',', '.')) <= 4 ? 'bestanden' : 'nicht bestanden'}
                   </small>
                 </span>
                 <GradeChip grade={e.grade} />
@@ -405,7 +405,7 @@ function A4Editor({ item, ans, onAnswer }: { item: ExamItem; ans: Answer | undef
   const entries = ans?.kind === 'a4' ? ans.entries : [];
   const [focusId, setFocusId] = useState<number | null>(null);
   const post: PostMode = {
-    entries: entries.map((e, i): PostEntry => ({ id: i, k: e.k, side: e.side, amt: e.amt, label: '' })),
+    entries: entries.map((e, i): PostEntry => ({ id: i, k: e.k, side: e.side, amt: e.amt, label: '', lbl: e.l ?? '' })),
     marks: {},
     focusId,
     add: (k, side) => {
@@ -413,6 +413,7 @@ function A4Editor({ item, ans, onAnswer }: { item: ExamItem; ans: Answer | undef
       setFocusId(entries.length);
     },
     set: (id, amt) => onAnswer({ kind: 'a4', entries: entries.map((e, i) => (i === id ? { ...e, amt } : e)) }),
+    setLbl: (id, l) => onAnswer({ kind: 'a4', entries: entries.map((e, i) => (i === id ? { ...e, l } : e)) }),
     remove: (id) => onAnswer({ kind: 'a4', entries: entries.filter((_, i) => i !== id) }),
   };
   return (
@@ -470,7 +471,7 @@ function ExamResultView({ run, onClose, scrollRef }: { run: ExamRun; onClose: ()
           <div className="rbox-t">
             {p1(s.pts)} von {s.max} Punkten · {g.passed ? 'bestanden' : 'nicht bestanden'}
           </div>
-          <p className="rbox-p">Bearbeitungszeit {mins} {mins === 1 ? 'Minute' : 'Minuten'}. Bewertet nach der DHBW-Notenskala (Studienbereich Wirtschaft).</p>
+          <p className="rbox-p">Bearbeitungszeit {mins} {mins === 1 ? 'Minute' : 'Minuten'}. Bewertet nach der DHBW-Notenskala (Studienbereich Wirtschaft). Die Klausur zählt nur mit ihrer Note – Fehler daraus kommen nicht in „Wiederholen“.</p>
         </div>
         {s.pending > 0 && (
           <div className="rbox rbox-warn exam-pending">

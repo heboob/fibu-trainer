@@ -294,7 +294,7 @@ function DoneScreen({
         </div>
         {result.extended && (
           <div className="streak-up">
-            <IconFlame size={40} />
+            <IconFlame size={40} className="is-lit" />
             <div>
               <b>{result.streak} {result.streak === 1 ? 'Tag' : 'Tage'} in Folge</b>
               <span>Serie für heute gesichert.</span>
