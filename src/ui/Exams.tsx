@@ -5,7 +5,7 @@ import { dhbwGrade } from '../domain/dhbw';
 import { EXAM_BY_ID, EXAM_DEFS, EXAM_MINUTES, a4Solution, afaPlan, examMax, isAnswered, scoreExam, type Answer, type ExamItem, type Graded } from '../domain/exam';
 import { eur, parseNum } from '../domain/format';
 import { GFN, GF_KEYS } from '../domain/grundfall';
-import { TASK_BY_ID } from '../domain/tkonto';
+import { TASK_BY_ID, taskAccounts } from '../domain/tkonto';
 import type { Row, Side } from '../domain/types';
 import { examAnswer, examDiscard, examSelfRate, examStart, examSubmit, useProgress, type ExamRun } from '../store/progress';
 import { Btn, CheckList, Html, Modal, ProgressBar, SolutionTable, TaskText } from './common';
@@ -414,6 +414,7 @@ function A4Editor({ item, ans, onAnswer }: { item: ExamItem; ans: Answer | undef
     },
     set: (id, amt) => onAnswer({ kind: 'a4', entries: entries.map((e, i) => (i === id ? { ...e, amt } : e)) }),
     setLbl: (id, l) => onAnswer({ kind: 'a4', entries: entries.map((e, i) => (i === id ? { ...e, l } : e)) }),
+    accounts: taskAccounts(task),
     remove: (id) => onAnswer({ kind: 'a4', entries: entries.filter((_, i) => i !== id) }),
   };
   return (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countersOf, counterText, labelOk } from '../src/domain/gegenkonto';
+import { countersOf, counterText, labelOk, suggestCounters } from '../src/domain/gegenkonto';
 import { TASKS } from '../src/domain/tkonto';
 
 describe('Gegenkonto', () => {
@@ -57,5 +57,29 @@ describe('Gegenkonto', () => {
     }
     expect(labelOk(counterText(['8000']), ['8000'])).toBe(true);
     expect(labelOk(counterText(['8010']), ['8010'])).toBe(true);
+  });
+});
+
+describe('Gegenkonto-Vorschlaege', () => {
+  it('"verbin" schlaegt Verbindlichkeiten vor, Konten der Aufgabe zuerst', () => {
+    const s = suggestCounters('verbin', '2000', ['2000', '4400']);
+    expect(s[0].k).toBe('4400');
+    expect(s[0].fill).toMatch(/^Verbindlichkeiten/);
+  });
+  it('EBK, SBK und GuV kommen vorn, das eigene Konto nie', () => {
+    expect(suggestCounters('eb', '2800')[0].fill).toBe('EBK');
+    expect(suggestCounters('sb', '2800')[0].fill).toBe('SBK');
+    expect(suggestCounters('gu', '6000')[0].fill).toBe('GuV');
+    expect(suggestCounters('bank', '2800').some((x) => x.k === '2800')).toBe(false);
+    expect(suggestCounters('1) ban', '0800')[0].k).toBe('2800');
+    expect(suggestCounters('', '0800')).toEqual([]);
+  });
+  it('jeder uebernommene Vorschlag besteht die Pruefung fuer genau dieses Konto', () => {
+    for (const t of TASKS)
+      for (const k of new Set(t.steps.flatMap((st) => [...st.S, ...st.H].map(([x]) => x)))) {
+        const x = suggestCounters(String(k), '', []).find((y) => y.k === k);
+        expect(x, k).toBeTruthy();
+        expect(labelOk(x!.fill, [k]), `${k} ${x!.fill}`).toBe(true);
+      }
   });
 });

@@ -3,6 +3,7 @@
  * ("EBK", "1) Bank", "SBK", "GuV"). Die Pruefung ist bewusst grosszuegig: Nummer, Name
  * oder eine uebliche Abkuerzung reichen, die laufende Nummer des Geschaeftsfalls ist egal.
  */
+import { searchAccounts } from './accounts';
 import { ACC, FULL } from './content';
 import type { A4Task } from './tkonto';
 import type { Side } from './types';
@@ -78,14 +79,15 @@ const norm = (s: string) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 
 const compact = (s: string) => norm(s).replace(/[^a-z0-9+]/g, '');
 
 /** Laufende Nummer und Fuellwoerter weg: "(1) an Bank" -> "bank". */
-function core(input: string): string {
+function strip(input: string): string {
   let s = norm(input).trim();
   s = s.replace(/^\(?\s*\d{1,2}\s*[).:]\s*/, '');
   s = s.replace(/^\d{1,2}\s+(?=\D)/, '');
   s = s.replace(/\s*\(\d{1,2}\)\s*$/, '');
   s = s.replace(/^(an|per)\s+/, '');
-  return compact(s);
+  return s;
 }
+const core = (input: string) => compact(strip(input));
 
 /** Buchstaben von a in derselben Reihenfolge in b, gleicher Anfang ("verbll" in "verbindlichkeiten…"). */
 function abbrevOf(a: string, b: string): boolean {
@@ -135,4 +137,37 @@ export function labelOk(input: string, expected: string[]): boolean {
   if (KNOWN.some((k) => !expected.includes(k) && namesOf(k).includes(c))) return false;
   // sonst eine Abkuerzung des Namens ("Verb. LL", "Prov.ertr.")
   return expected.some((k) => namesOf(k).some((n) => abbrevOf(c, n)));
+}
+
+/** Eroeffnungs- und Abschlusskonten: Kuerzel, Name, Suchbegriffe (ohne zu kurze wie "AB"). */
+const SPECIAL: Record<string, { tag: string; name: string; keys: string[] }> = {
+  '8000': { tag: 'EBK', name: 'Eröffnungsbilanzkonto', keys: ['ebk', 'eroeffnungsbilanzkonto', 'anfangsbestand', '8000'] },
+  '8010': { tag: 'SBK', name: 'Schlussbilanzkonto', keys: ['sbk', 'schlussbilanzkonto', 'schlussbestand', '8010'] },
+  '8020': { tag: 'GuV', name: 'Gewinn- und Verlustkonto', keys: ['guv', 'gewinnundverlustkonto', 'gewinn', 'verlust', '8020'] },
+};
+
+export interface CounterSug {
+  k: string;
+  /** fett vorne: Kontonummer oder EBK/SBK/GuV */
+  tag: string;
+  name: string;
+  /** was ins Feld kommt */
+  fill: string;
+}
+
+/**
+ * Vorschlaege beim Tippen des Gegenkontos – wie beim Buchungssatz ("verbin" -> Verbindlichkeiten aLL).
+ * EBK/SBK/GuV zuerst, dann Konten der Aufgabe, dann alle anderen; das eigene Konto nie.
+ */
+export function suggestCounters(text: string, own: string, prefer: string[] = [], limit = 6): CounterSug[] {
+  const raw = strip(text);
+  const c = compact(raw);
+  if (!c) return [];
+  const special = Object.keys(SPECIAL).filter((k) => k !== own && SPECIAL[k].keys.some((x) => x.startsWith(c)));
+  const found = searchAccounts(raw, 14).filter((k) => !SPECIAL[k] && k !== own);
+  const rank = (k: string) => (prefer.includes(k) ? 0 : 1);
+  const rest = found.map((k, i) => ({ k, i })).sort((a, b) => rank(a.k) - rank(b.k) || a.i - b.i).map((x) => x.k);
+  return [...special, ...rest].slice(0, limit).map((k) =>
+    SPECIAL[k] ? { k, tag: SPECIAL[k].tag, name: SPECIAL[k].name, fill: SPECIAL[k].tag } : { k, tag: k, name: ACC[k].name, fill: ACC[k].name },
+  );
 }

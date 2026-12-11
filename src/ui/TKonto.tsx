@@ -3,7 +3,7 @@ import { SIDE } from '../domain/accounts';
 import { checkBooking, hintLines, type BookingResult, type HintLine } from '../domain/booking';
 import { ACC, nm } from '../domain/content';
 import { eur, near, parseNum } from '../domain/format';
-import { countersOf, counterText, labelOk } from '../domain/gegenkonto';
+import { countersOf, counterText, labelOk, suggestCounters, type CounterSug } from '../domain/gegenkonto';
 import {
   PHASE_NAME,
   TASK_BY_ID,
@@ -17,6 +17,7 @@ import {
   sbSide,
   stepItem,
   sum,
+  taskAccounts,
   type A4Task,
   type TAccount,
   type TEntry,
@@ -104,6 +105,74 @@ export interface PostMode {
   readonly?: boolean;
   /** beim Vormachen: neue Eintraege kurz aufleuchten lassen */
   live?: boolean;
+  /** Konten der Aufgabe (stehen bei den Vorschlaegen fuers Gegenkonto vorn) */
+  accounts?: string[];
+}
+
+/** Gegenkonto-Feld mit Vorschlaegen beim Tippen, wie beim Buchungssatz ("verbin" -> Verbindlichkeiten aLL). */
+function GkInput({ e, post, bad, what }: { e: PostEntry; post: PostMode; bad: boolean; what: string }) {
+  const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(0);
+  const sug = open ? suggestCounters(e.lbl, e.k, post.accounts) : [];
+  const toAmt = (el: HTMLElement) => el.closest('.te-edit')?.querySelector<HTMLInputElement>('.te-amt')?.focus();
+  const pick = (x: CounterSug, el: HTMLElement) => {
+    post.setLbl(e.id, x.fill);
+    setOpen(false);
+    toAmt(el);
+  };
+  return (
+    <span className="gk-w">
+      <input
+        className={`te-gk${bad ? ' is-bad' : ''}`}
+        autoComplete="off"
+        autoCapitalize="off"
+        spellCheck={false}
+        enterKeyHint="next"
+        data-own-enter="1"
+        placeholder="Gegenkonto"
+        value={e.lbl}
+        autoFocus={e.id === post.focusId}
+        aria-label={`Gegenkonto ${what}`}
+        aria-autocomplete="list"
+        aria-expanded={sug.length > 0}
+        onChange={(ev) => {
+          post.setLbl(e.id, ev.target.value);
+          setOpen(true);
+          setHi(0);
+        }}
+        onKeyDown={(ev) => {
+          if (sug.length && (ev.key === 'ArrowDown' || ev.key === 'ArrowUp')) {
+            ev.preventDefault();
+            setHi((h) => (h + (ev.key === 'ArrowDown' ? 1 : -1) + sug.length) % sug.length);
+          } else if (ev.key === 'Escape') setOpen(false);
+          else if (ev.key === 'Enter' || (ev.key === 'Tab' && !ev.shiftKey && sug.length)) {
+            ev.preventDefault();
+            if (sug.length) pick(sug[Math.min(hi, sug.length - 1)], ev.currentTarget);
+            else toAmt(ev.currentTarget);
+          }
+        }}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+      />
+      {sug.length > 0 && (
+        <span className={`bk-sug gk-sug${e.side === 'H' ? ' is-r' : ''}`} role="listbox">
+          {sug.map((x, i) => (
+            <span
+              key={x.k}
+              role="option"
+              aria-selected={i === hi}
+              className={i === hi ? 'is-on' : ''}
+              onPointerDown={(ev) => {
+                ev.preventDefault();
+                pick(x, ev.currentTarget);
+              }}
+            >
+              <b>{x.tag}</b> {x.name}
+            </span>
+          ))}
+        </span>
+      )}
+    </span>
+  );
 }
 
 interface ViewProps {
@@ -192,24 +261,7 @@ function CellView({ c, hl, post }: { c: Cell; hl: number | null; post?: PostMode
     <span className={`te te-in te-post te-edit${m ? ` m-${m}` : ''}`}>
       <span className="te-row">
         {c.e.label && <span className="te-l">{c.e.label}</span>}
-        <input
-          className={`te-gk${lb ? ' is-bad' : ''}`}
-          autoComplete="off"
-          autoCapitalize="off"
-          spellCheck={false}
-          enterKeyHint="next"
-          data-own-enter="1"
-          placeholder="Gegenkonto"
-          value={c.e.lbl}
-          autoFocus={c.e.id === post!.focusId}
-          onChange={(e) => post!.setLbl(c.e.id, e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key !== 'Enter') return;
-            e.preventDefault();
-            e.currentTarget.closest('.te-edit')?.querySelector<HTMLInputElement>('.te-amt')?.focus();
-          }}
-          aria-label={`Gegenkonto ${what}`}
-        />
+        <GkInput e={c.e} post={post!} bad={lb} what={what} />
         <button type="button" className="te-x" onClick={() => post!.remove(c.e.id)} aria-label="Eintrag entfernen">
           <IconX size={13} />
         </button>
@@ -539,6 +591,7 @@ export function TKontoScreen({ taskId, onClose }: { taskId: string; onClose: () 
           lmarks,
           readonly: watching || sbLocked,
           live: watching,
+          accounts: taskAccounts(task),
           add: (k, side) => {
             const id = nextId.current++;
             setPending((x) => [...x, { id, k, side, amt: '', label, lbl: '' }]);
